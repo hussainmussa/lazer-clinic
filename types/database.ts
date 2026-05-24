@@ -1,0 +1,291 @@
+/**
+ * Database types for the laser-clinic Supabase schema.
+ *
+ * These mirror the LIVE schema in the shared Supabase project (introspected via
+ * the PostgREST OpenAPI definition). The WhatsApp bot project writes into the
+ * same tables (clients, conversations, messages, handoffs) and owns columns like
+ * twilio_message_sid / language_detected / cal_com_booking_id.
+ *
+ * Regenerate after schema changes with:
+ *   npx supabase gen types typescript --project-id <ref> --schema public > types/database.ts
+ *
+ * The enum-like columns (role, status, priority, …) are plain `text` in the DB;
+ * the unions below are application-level narrowing, not DB constraints.
+ */
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type Role = "secretary" | "clinician" | "admin";
+export type Locale = "en" | "he" | "ar";
+
+export type ClientStatus = "new" | "active" | "booked" | "completed";
+export type ConversationStatus =
+  | "bot_active"
+  | "handoff_pending"
+  | "human_active"
+  | "closed";
+export type MessageRole = "client" | "bot" | "staff";
+export type HandoffStatus = "pending" | "taken" | "resolved";
+export type Priority = "low" | "normal" | "high" | "urgent";
+export type AppointmentStatus =
+  | "booked"
+  | "confirmed"
+  | "completed"
+  | "cancelled"
+  | "no_show";
+
+export interface Database {
+  public: {
+    Tables: {
+      staff: {
+        Row: {
+          id: string;
+          full_name: string;
+          role: Role;
+          preferred_language: Locale;
+          active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          full_name: string;
+          role?: Role;
+          preferred_language?: Locale;
+          active?: boolean;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["staff"]["Insert"]>;
+        Relationships: [];
+      };
+      clients: {
+        Row: {
+          id: string;
+          phone: string;
+          name: string | null;
+          preferred_language: Locale | null;
+          /** Fitzpatrick skin-type classification, e.g. "I"–"VI". */
+          fitzpatrick_type: string | null;
+          notes: string | null;
+          status: ClientStatus;
+          created_at: string;
+          last_contact_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          phone: string;
+          name?: string | null;
+          preferred_language?: Locale | null;
+          fitzpatrick_type?: string | null;
+          notes?: string | null;
+          status?: ClientStatus;
+          created_at?: string;
+          last_contact_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["clients"]["Insert"]>;
+        Relationships: [];
+      };
+      conversations: {
+        Row: {
+          id: string;
+          client_id: string;
+          channel: string;
+          status: ConversationStatus;
+          handoff_taken_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          channel?: string;
+          status?: ConversationStatus;
+          handoff_taken_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["conversations"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "conversations_client_id_fkey";
+            columns: ["client_id"];
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      messages: {
+        Row: {
+          id: string;
+          conversation_id: string;
+          role: MessageRole;
+          staff_id: string | null;
+          content: string;
+          language_detected: string | null;
+          twilio_message_sid: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          conversation_id: string;
+          role: MessageRole;
+          staff_id?: string | null;
+          content: string;
+          language_detected?: string | null;
+          twilio_message_sid?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["messages"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "messages_conversation_id_fkey";
+            columns: ["conversation_id"];
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      handoffs: {
+        Row: {
+          id: string;
+          conversation_id: string;
+          reason: string;
+          summary: string;
+          priority: Priority;
+          status: HandoffStatus;
+          assigned_to: string | null;
+          created_at: string;
+          taken_at: string | null;
+          resolved_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          conversation_id: string;
+          reason: string;
+          summary: string;
+          priority?: Priority;
+          status?: HandoffStatus;
+          assigned_to?: string | null;
+          created_at?: string;
+          taken_at?: string | null;
+          resolved_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["handoffs"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "handoffs_conversation_id_fkey";
+            columns: ["conversation_id"];
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      treatments: {
+        Row: {
+          id: string;
+          slug: string;
+          name_en: string;
+          name_he: string;
+          name_ar: string;
+          description: string;
+          duration_min: number;
+          price_range: string | null;
+          ideal_for: string;
+          contraindications: string;
+          prep_instructions: string | null;
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          name_en: string;
+          name_he: string;
+          name_ar: string;
+          description: string;
+          duration_min: number;
+          price_range?: string | null;
+          ideal_for: string;
+          contraindications: string;
+          prep_instructions?: string | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["treatments"]["Insert"]>;
+        Relationships: [];
+      };
+      appointments: {
+        Row: {
+          id: string;
+          client_id: string;
+          treatment_id: string;
+          scheduled_at: string;
+          duration_min: number;
+          status: AppointmentStatus;
+          cal_com_booking_id: string | null;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          treatment_id: string;
+          scheduled_at: string;
+          duration_min: number;
+          status?: AppointmentStatus;
+          cal_com_booking_id?: string | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["appointments"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "appointments_client_id_fkey";
+            columns: ["client_id"];
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointments_treatment_id_fkey";
+            columns: ["treatment_id"];
+            referencedRelation: "treatments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: Record<never, never>;
+    Functions: {
+      current_staff_role: {
+        Args: Record<string, never>;
+        Returns: string;
+      };
+      is_active_staff: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+    };
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
+  };
+}
+
+/* Convenience row aliases used throughout the app. */
+export type Staff = Database["public"]["Tables"]["staff"]["Row"];
+export type Client = Database["public"]["Tables"]["clients"]["Row"];
+export type Conversation = Database["public"]["Tables"]["conversations"]["Row"];
+export type Message = Database["public"]["Tables"]["messages"]["Row"];
+export type Handoff = Database["public"]["Tables"]["handoffs"]["Row"];
+export type Treatment = Database["public"]["Tables"]["treatments"]["Row"];
+export type Appointment = Database["public"]["Tables"]["appointments"]["Row"];
