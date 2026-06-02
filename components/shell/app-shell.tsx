@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Menu, Sparkles } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Logo } from "./logo";
 import {
   Sheet,
   SheetContent,
@@ -33,9 +34,9 @@ export function AppShell({
     <div className="flex min-h-screen">
       {/* Desktop sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-e bg-card md:flex">
-        <div className="flex h-16 items-center gap-2 px-6">
-          <Sparkles className="size-5 text-primary" />
-          <span className="font-heading text-sm font-semibold">
+        <div className="flex h-16 items-center gap-2.5 border-b px-5">
+          <Logo />
+          <span className="font-heading text-sm font-semibold leading-tight">
             {t("common.appName")}
           </span>
         </div>
@@ -63,8 +64,8 @@ export function AppShell({
               />
               <SheetContent side={isRtl ? "right" : "left"} className="w-72 p-0">
                 <SheetHeader>
-                  <SheetTitle className="flex items-center gap-2">
-                    <Sparkles className="size-5 text-primary" />
+                  <SheetTitle className="flex items-center gap-2.5">
+                    <Logo />
                     {t("common.appName")}
                   </SheetTitle>
                 </SheetHeader>

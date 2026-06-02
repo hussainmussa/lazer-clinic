@@ -75,6 +75,7 @@ export default async function DashboardPage() {
       key: "handoffs",
       icon: Inbox,
       chip: "bg-amber-100 text-amber-700",
+      accent: "border-t-amber-400",
       label: t("pendingHandoffs"),
       hint: t("pendingHandoffsHint"),
       value: pending.count ?? 0,
@@ -85,6 +86,7 @@ export default async function DashboardPage() {
       key: "appointments",
       icon: CalendarDays,
       chip: "bg-primary/10 text-primary",
+      accent: "border-t-primary",
       label: t("todaysAppointments"),
       hint: t("todaysAppointmentsHint"),
       value: todays.count ?? 0,
@@ -95,6 +97,7 @@ export default async function DashboardPage() {
       key: "clients",
       icon: Users,
       chip: "bg-emerald-100 text-emerald-700",
+      accent: "border-t-emerald-400",
       label: t("newClientsThisWeek"),
       hint: t("newClientsThisWeekHint"),
       value: newClients.count ?? 0,
@@ -111,7 +114,10 @@ export default async function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {stats.map((s) => (
-          <Card key={s.key} className="transition-shadow hover:shadow-md">
+          <Card
+            key={s.key}
+            className={cn("border-t-4 transition-shadow hover:shadow-md", s.accent)}
+          >
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <CardDescription>{s.label}</CardDescription>

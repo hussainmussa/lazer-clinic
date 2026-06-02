@@ -14,12 +14,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { EmptyState } from "@/components/shared/empty-state";
 import { toggleTreatmentActive } from "./actions";
 import { TreatmentDialog } from "./treatment-dialog";
 import { DeleteTreatmentDialog } from "./delete-treatment-dialog";
 import type { Locale, Treatment } from "@/types/database";
+
+// Treatments to flag with a "New" badge (recently added from the device docs).
+const NEW_SLUGS = new Set([
+  "vascular-leg-veins",
+  "ingrown-hairs-pfb",
+  "nail-fungus",
+  "wart-removal",
+]);
 
 export function TreatmentsManager({
   treatments,
@@ -68,7 +77,14 @@ export function TreatmentsManager({
               {treatments.map((tr) => (
                 <TableRow key={tr.id}>
                   <TableCell className="font-medium">
-                    {tr[`name_${locale}`]}
+                    <span className="inline-flex items-center gap-2">
+                      {tr[`name_${locale}`]}
+                      {NEW_SLUGS.has(tr.slug) ? (
+                        <Badge className="bg-primary/10 text-primary">
+                          {tc("new")}
+                        </Badge>
+                      ) : null}
+                    </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground tabular-nums">
                     {tr.duration_min} {tc("minutes")}

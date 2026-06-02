@@ -10,7 +10,7 @@
   --font-sans: var(--font-noto-sans), var(--font-noto-hebrew),
     var(--font-noto-arabic), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  --font-heading: var(--font-noto-sans), var(--font-noto-hebrew),
+  --font-heading: var(--font-display), var(--font-noto-hebrew),
     var(--font-noto-arabic), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -51,7 +51,7 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
+  --background: oklch(0.985 0.006 293);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);

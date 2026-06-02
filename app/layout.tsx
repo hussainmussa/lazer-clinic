@@ -3,6 +3,7 @@ import {
   Noto_Sans,
   Noto_Sans_Hebrew,
   Noto_Sans_Arabic,
+  Poppins,
 } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
@@ -30,6 +31,14 @@ const notoArabic = Noto_Sans_Arabic({
   display: "swap",
 });
 
+// Display font for headings/brand (Latin); RTL scripts fall back to Noto.
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("common");
   return {
@@ -50,7 +59,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <body
-        className={`${notoSans.variable} ${notoHebrew.variable} ${notoArabic.variable} antialiased`}
+        className={`${notoSans.variable} ${notoHebrew.variable} ${notoArabic.variable} ${poppins.variable} antialiased`}
       >
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AppProviders>{children}</AppProviders>
