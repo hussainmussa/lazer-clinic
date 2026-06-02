@@ -9,6 +9,7 @@ import {
   type TreatmentLite,
 } from "@/lib/bot-reply";
 import { interactiveMenuConfigured, sendLanguageMenu } from "@/lib/whatsapp";
+import { isValidTwilioSignature } from "@/lib/twilio-signature";
 import type { Locale } from "@/types/database";
 
 // Needs the Node runtime (service-role supabase-js client + Buffer).
@@ -63,12 +64,39 @@ function twiml(message?: string): NextResponse {
 
 export async function POST(request: NextRequest) {
   const form = await request.formData();
-  const from = String(form.get("From") ?? "");
-  const body = String(form.get("Body") ?? "").trim();
-  const profileName = String(form.get("ProfileName") ?? "");
-  const sid = String(form.get("MessageSid") ?? "");
+  const params: Record<string, string> = {};
+  for (const [k, v] of form.entries()) params[k] = String(v);
+
+  // Verify the request genuinely came from Twilio (HMAC over URL + params).
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  if (authToken) {
+    const proto = request.headers.get("x-forwarded-proto") ?? "https";
+    const host = request.headers.get("host") ?? "";
+    const url = `${proto}://${host}${request.nextUrl.pathname}`;
+    const valid = isValidTwilioSignature({
+      signature: request.headers.get("x-twilio-signature"),
+      url,
+      params,
+      authToken,
+    });
+    if (!valid) {
+      const hasSignature = request.headers.has("x-twilio-signature");
+      // A wrong signature is always rejected; a missing one is rejected in
+      // production but allowed in dev so the local test harness still works.
+      if (hasSignature || process.env.NODE_ENV === "production") {
+        console.warn("[webhook] rejected: invalid/missing Twilio signature");
+        return new NextResponse("Forbidden", { status: 403 });
+      }
+      console.warn("[webhook] no Twilio signature — allowed in dev for testing");
+    }
+  }
+
+  const from = params.From ?? "";
+  const body = (params.Body ?? "").trim();
+  const profileName = params.ProfileName ?? "";
+  const sid = params.MessageSid ?? "";
   // When the user taps a quick-reply button, Twilio sends its payload here.
-  const buttonPayload = String(form.get("ButtonPayload") ?? "");
+  const buttonPayload = params.ButtonPayload ?? "";
   const phone = from.replace(/^whatsapp:/, "").trim();
 
   if (!phone || !body) return twiml();

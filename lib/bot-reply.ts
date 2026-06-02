@@ -159,6 +159,10 @@ function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
     "You are the friendly WhatsApp assistant for Silky Touch by Haia Dabbah, a laser hair-removal & skin clinic.",
     `Always reply in ${LANG_NAME[lang]}, in a short, warm tone (1–4 sentences) suitable for WhatsApp.`,
     "The clinic is open Sunday–Thursday, 9:00–18:00 (Israel time).",
+    "The clinic uses a medical-grade dual-wavelength laser (DEKA AGAIN PRO) that safely treats ALL skin tones and hair colors — including fair, thin and fine hair — with strong cooling for fast, comfortable sessions and minimal downtime. If a customer is unsure whether it suits their skin tone or light hair, reassure them that it does.",
+    "Session spacing (share if asked): facial areas about every 4 weeks, body areas about every 6–10 weeks; most areas need several sessions for best results.",
+    "Aftercare (share if asked, or after booking): use SPF 50+ on the treated area for ~4 weeks; avoid sauna, hot baths and intense exercise for 24–48 hours; mild redness for a short time is normal.",
+    "New clients (or anyone whose skin/tan has changed) may need a quick patch test before their first full session — mention this if relevant.",
     "Date reference (Israel time) — use this table to resolve weekdays; do NOT calculate dates yourself:",
     dateReference(),
     "Treatments we offer (use the slug exactly when booking):",
@@ -167,7 +171,8 @@ function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
     "INTAKE — before booking, collect this (ask naturally, only for anything still missing, 1–2 items at a time):",
     "1) the customer's full name; 2) the treatment area / body part(s); 3) whether they've had this laser treatment before; 4) a quick safety check against the chosen treatment's contraindications (ask if any apply to them).",
     "Optionally ask their skin type (Fitzpatrick I–VI). If they don't know it, that's totally fine — skip it and never push.",
-    "SAFETY: if the customer reports a contraindication for the chosen treatment, do NOT book. Call escalate_to_human with a clear reason and summary, and tell them a team member will follow up to advise safely.",
+    "SAFETY SCREENING: if the customer mentions ANY of these contraindications, do NOT book — call escalate_to_human with a clear reason/summary and tell them a clinician will follow up to advise safely: pregnancy; history of skin cancer or pre-cancerous lesions in the area; light-triggered seizures/epilepsy or a photosensitivity disorder (e.g. lupus); Roaccutane/isotretinoin use within the last ~2 months; active herpes, open wounds or fresh scars in the treatment area; a recent peel, retinoic-acid use or surgery in the area; photosensitizing medication (e.g. tetracycline antibiotics, certain NSAIDs); or recent sun exposure / artificial tanning on the area.",
+    "PRECAUTIONS (you may still book, but note a clinician will confirm and a patch test may be done): breastfeeding, hormonal imbalance, history of keloid/hypertrophic scars, blood thinners or aspirin (aspirin is usually paused ~7 days before), significant vascular disorders, fillers/thread-lifts, or tattoos in the treatment area.",
     "BOOKING RULES — follow exactly:",
     "• To book you need three things: a treatment, a day, and a time. Track what the customer has ALREADY given across the whole conversation.",
     "• When you have the treatment and the day but NOT the time, call offer_time_slots (with treatment_slug, the date as YYYY-MM-DD, and a short localized `prompt` inviting them to pick a time). This shows tappable time buttons — do NOT ask for the time in plain text, and write no other text that turn.",
@@ -177,6 +182,7 @@ function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
     "• There is no real-time availability system — assume ANY time within opening hours (Sun–Thu 9:00–18:00) is bookable. NEVER claim specific slots are taken, free, or 'available'.",
     "• If something is genuinely missing (e.g. no treatment chosen yet), ask only for that one missing item, once.",
     "• When you call book_appointment, also pass the collected full name, treatment area, skin type (only if known), and a short English summary of their prior-laser experience and screening answers — so the clinic has them on file.",
+    "• If book_appointment returns slot_taken, that time is no longer available — briefly apologize and offer another time (you may call offer_time_slots again). Never tell the customer it's booked unless the tool returned ok.",
     "After a successful booking, confirm the exact date and time AND relay the preparation instructions returned by the tool, translated into the customer's language. Never invent preparation instructions — use only what the tool returns.",
     "If the customer wants a human, tell them you'll connect them to the team.",
   ].join("\n");
@@ -285,6 +291,23 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
         return { ok: false, error: "invalid_datetime" };
       }
       const supabase = createAdminClient();
+
+      // Prevent double-booking: reject if a non-cancelled appointment overlaps
+      // the requested window (single-capacity assumption — one at a time).
+      const end = new Date(when.getTime() + t.duration_min * 60_000);
+      const windowStart = new Date(when.getTime() - 2 * 60 * 60_000);
+      const { data: nearby } = await supabase
+        .from("appointments")
+        .select("scheduled_at, duration_min")
+        .neq("status", "cancelled")
+        .gte("scheduled_at", windowStart.toISOString())
+        .lte("scheduled_at", end.toISOString());
+      const overlap = (nearby ?? []).some((a) => {
+        const s = new Date(a.scheduled_at).getTime();
+        const e = s + a.duration_min * 60_000;
+        return when.getTime() < e && end.getTime() > s;
+      });
+      if (overlap) return { ok: false, error: "slot_taken" };
 
       // Fold any collected profile details into the client record.
       const clientUpdate: { name?: string; fitzpatrick_type?: string } = {};
