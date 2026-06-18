@@ -6,9 +6,14 @@ import type { Database } from "@/types/database";
 const PUBLIC_PATHS = ["/login"];
 /**
  * Path prefixes that bypass session auth. The Twilio webhook is called by
- * Twilio (no session); the send endpoint is guarded by its own shared secret.
+ * Twilio (no session); the send endpoint and cron jobs are each guarded by
+ * their own shared secret.
  */
-const PUBLIC_PREFIXES = ["/api/webhook", "/api/send-whatsapp"];
+const PUBLIC_PREFIXES = [
+  "/api/webhook",
+  "/api/send-whatsapp",
+  "/api/cron",
+];
 
 /**
  * Refreshes the Supabase auth session on every request and gates access:

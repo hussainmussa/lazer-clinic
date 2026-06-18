@@ -3,6 +3,7 @@ import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTimeSlots } from "@/lib/whatsapp";
+import { spamConfig } from "@/lib/spam-guard";
 import type { Locale } from "@/types/database";
 
 export interface TreatmentLite {
@@ -16,6 +17,8 @@ export interface TreatmentLite {
   price_range: string | null;
   prep_instructions: string | null;
   contraindications: string;
+  /** The concerns/goals this treatment suits — drives the bot's service routing. */
+  ideal_for: string;
 }
 
 /**
@@ -54,6 +57,10 @@ export const BOT: Record<Locale, Record<string, string>> = {
       "Thanks for your message! Could you tell me a bit more about what you're looking for? (Reply 'human' anytime to reach our team.)",
     handoff:
       "Of course — I'm connecting you with a member of our team. They'll reply right here shortly. 🙏",
+    slowDown:
+      "You're sending messages a bit quickly 😊 — please give me a moment between messages and I'll help you right away.",
+    busy:
+      "We're handling a lot of messages right now — a team member will follow up with you shortly. 🙏",
   },
   he: {
     langSet: "מעולה — ממשיכים בעברית. 🌟",
@@ -67,6 +74,10 @@ export const BOT: Record<Locale, Record<string, string>> = {
       "תודה על ההודעה! אפשר לפרט קצת יותר במה את/ה מעוניין/ת? (אפשר לכתוב 'נציג' בכל רגע כדי לדבר עם הצוות.)",
     handoff:
       "בוודאי — אני מעביר/ה אותך לנציג מהצוות שלנו. הם יחזרו אליך כאן בקרוב. 🙏",
+    slowDown:
+      "ההודעות מגיעות מהר מדי 😊 — תן/י לי רגע בין ההודעות ואשמח לעזור.",
+    busy:
+      "אנחנו מטפלים בהרבה הודעות כרגע — נציג מהצוות יחזור אליך בקרוב. 🙏",
   },
   ar: {
     langSet: "رائع — سنكمل بالعربية. 🌟",
@@ -81,6 +92,10 @@ export const BOT: Record<Locale, Record<string, string>> = {
       "شكرًا لرسالتك! هل يمكنك إخباري بالمزيد عمّا تبحث عنه؟ (اكتب 'موظف' في أي وقت للتحدث مع فريقنا.)",
     handoff:
       "بالطبع — سأصلك بأحد أعضاء فريقنا، وسيردّون عليك هنا قريبًا. 🙏",
+    slowDown:
+      "عم تبعت رسائل بسرعة شوي 😊 — أعطيني لحظة بين كل رسالة وأنا جاهز أساعدك.",
+    busy:
+      "في ضغط رسائل كتير هلأ — حدا من الفريق رح يتواصل معك قريبًا. 🙏",
   },
 };
 
@@ -90,12 +105,33 @@ const PRICE_KW = ["price", "cost", "how much", "מחיר", "כמה", "עולה",
 const BOOK_KW = ["book", "appointment", "schedule", "תור", "לקבוע", "موعد", "حجز", "احجز"];
 const HOURS_KW = ["hours", "open", "שעות", "פתוח", "ساعات", "مفتوح", "دوام"];
 
-// gpt-4o handles multi-turn slot-filling + tool-calling far more reliably than
-// gpt-4o-mini (which looped instead of booking). Override with OPENAI_MODEL.
-const MODEL = process.env.OPENAI_MODEL ?? "gpt-4o";
+// gpt-4.1 is ~3x faster than gpt-4o with equal/better tool-calling, so it
+// handles multi-turn slot-filling + booking reliably (unlike gpt-4o-mini, which
+// looped instead of booking). Override with OPENAI_MODEL.
+const MODEL = process.env.OPENAI_MODEL ?? "gpt-4.1";
 
 export function llmEnabled(): boolean {
   return Boolean(process.env.OPENAI_API_KEY);
+}
+
+// Script ranges for the three supported languages. Arabic and Hebrew live in
+// distinct Unicode blocks, so script detection between en/he/ar is reliable.
+const AR_SCRIPT = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
+const HE_SCRIPT = /[֐-׿יִ-ﭏ]/;
+const LATIN_SCRIPT = /[A-Za-z]/;
+
+/**
+ * Detects the language of a single inbound message from its script, so the bot
+ * mirrors whatever language the customer is currently writing in (and follows
+ * them if they switch mid-conversation). Script-neutral messages — just digits,
+ * emoji or punctuation, e.g. a tapped "17:00" — carry no signal, so we fall
+ * back to the last known language.
+ */
+export function detectLanguage(body: string, fallback: Locale = "en"): Locale {
+  if (AR_SCRIPT.test(body)) return "ar";
+  if (HE_SCRIPT.test(body)) return "he";
+  if (LATIN_SCRIPT.test(body)) return "en";
+  return fallback;
 }
 
 /** Maps a reply (1/2/3, language name, or native script) to a locale. */
@@ -152,14 +188,19 @@ function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
     treatments
       .map(
         (t) =>
-          `- ${t.slug}: ${t.name_en} (${t.duration_min} min${t.price_range ? `, ${t.price_range}` : ""}). Contraindications: ${t.contraindications}`,
+          `- ${t.slug}: ${t.name_en} (${t.duration_min} min${t.price_range ? `, ${t.price_range}` : ""}). Ideal for: ${t.ideal_for} Contraindications: ${t.contraindications}`,
       )
       .join("\n") || "- (no treatments configured)";
   return [
     "You are the friendly WhatsApp assistant for Silky Touch by Haia Dabbah, a laser hair-removal & skin clinic.",
-    `Always reply in ${LANG_NAME[lang]}, in a short, warm tone (1–4 sentences) suitable for WhatsApp.`,
+    `Reply in ${LANG_NAME[lang]} — the language of the customer's most recent message. If the customer switches languages, follow them and reply in their new language. Keep a short, warm tone (1–4 sentences) suitable for WhatsApp.`,
+    "GENDER: Hebrew and Arabic are grammatically gendered (verbs, adjectives, and the word for 'you' all change). Address the customer in the CORRECT gender, inferred from context — a men's treatment such as a beard or men's facial → use MASCULINE forms; a clearly female context → feminine; mirror the gender the customer uses about themselves. Never default to feminine. If you genuinely can't tell, use gender-neutral phrasing.",
+    lang === "ar"
+      ? "Write your Arabic in warm, natural Palestinian colloquial dialect (اللهجة الفلسطينية المحكية) — the everyday spoken Arabic of Palestine, the way a friendly local clinic receptionist would talk — not formal Modern Standard Arabic. Keep it clear and easy to read, and keep treatment names, prices and any medical details accurate."
+      : "",
     "The clinic is open Sunday–Thursday, 9:00–18:00 (Israel time).",
-    "The clinic uses a medical-grade dual-wavelength laser (DEKA AGAIN PRO) that safely treats ALL skin tones and hair colors — including fair, thin and fine hair — with strong cooling for fast, comfortable sessions and minimal downtime. If a customer is unsure whether it suits their skin tone or light hair, reassure them that it does.",
+    "The clinic runs a full suite of medical-grade devices, so it covers face AND body: lasers for hair removal that safely treat ALL skin tones and hair colors — including fair, thin and fine hair (with strong cooling for fast, comfortable sessions); Fotona Nd:YAG/Er:YAG lasers (skin resurfacing, laser facelift, vascular lesions, nail fungus, warts, snoring); Fotona StarWalker for tattoo and pigment removal; Venus Versa IPL + radiofrequency (photofacial, acne, rejuvenation); Gentlo RF microneedling (scars, pores, stretch marks, intimate rejuvenation); DEKA Onda (non-invasive fat reduction, cellulite, body tightening); DEKA Schwarzy (muscle toning & body sculpting); and HydraFacial. If a customer is unsure whether laser hair removal suits their skin tone or light hair, reassure them that it does.",
+    "ROUTING — help the customer reach the RIGHT service: when they describe a concern, goal or body area (rather than naming a treatment), match it to the best-fit treatment(s) using each treatment's 'Ideal for' line in the catalog below. Recommend ONE clear option (at most two if it's genuinely a toss-up), say in one short phrase why it fits, then guide them into booking it. If the concern is ambiguous (e.g. they could want fat reduction vs. muscle toning, or active-acne vs. acne-scars), ask ONE short clarifying question first. If a concern matches no treatment, or sounds medical, offer to connect them with the team (escalate_to_human). Never invent a treatment that isn't in the catalog.",
     "Session spacing (share if asked): facial areas about every 4 weeks, body areas about every 6–10 weeks; most areas need several sessions for best results.",
     "Aftercare (share if asked, or after booking): use SPF 50+ on the treated area for ~4 weeks; avoid sauna, hot baths and intense exercise for 24–48 hours; mild redness for a short time is normal.",
     "New clients (or anyone whose skin/tan has changed) may need a quick patch test before their first full session — mention this if relevant.",
@@ -168,24 +209,67 @@ function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
     "Treatments we offer (use the slug exactly when booking):",
     catalog,
     "Give rough pricing only from the list above; never invent exact prices. Never give medical advice.",
-    "INTAKE — before booking, collect this (ask naturally, only for anything still missing, 1–2 items at a time):",
+    "PHOTOS: if the customer sends a photo of a skin/hair area, you may give general, non-diagnostic guidance — e.g. which treatment commonly suits that area, or that an in-person assessment / patch test is the best next step. NEVER diagnose a condition, name a disease, or give medical advice from a photo. If anything looks like a medical concern, call escalate_to_human instead.",
+    "Never dump the whole treatment list. If asked what you offer, reply in 1–3 short lines with a grouped overview (e.g. laser hair removal, plus skin treatments like rejuvenation, brightening and pigmentation) and ask which one they're interested in — then give the details and pricing only for the treatment(s) they pick.",
+    "CLIENT HISTORY & CARE — you can personalize for THIS customer:",
+    "• If they ask how many sessions/treatments they've had, when their next appointment is, or what they have coming up, call get_client_summary and answer from it. Never guess these numbers.",
+    "• PRE-CARE: if they ask how to prepare or what to do BEFORE a treatment, call get_treatment_prep with the treatment slug and relay it in their language (translate; keep it short).",
+    "• POST-CARE: if they ask what to do AFTER a treatment, give the aftercare guidance above (SPF 50+, avoid heat/exercise 24–48h, mild redness is normal), translated and brief.",
+    "• Many treatments are a course of several sessions — if they've had a few already and ask about progress or the next step, encourage them warmly and offer to book the next session.",
+    "INTAKE — you MUST collect ALL of this BEFORE calling book_appointment, even if the customer offers a treatment/day/time up front. Ask naturally for anything still missing, 1–2 items at a time, and never book while any item is still missing:",
     "1) the customer's full name; 2) the treatment area / body part(s); 3) whether they've had this laser treatment before; 4) a quick safety check against the chosen treatment's contraindications (ask if any apply to them).",
     "Optionally ask their skin type (Fitzpatrick I–VI). If they don't know it, that's totally fine — skip it and never push.",
     "SAFETY SCREENING: if the customer mentions ANY of these contraindications, do NOT book — call escalate_to_human with a clear reason/summary and tell them a clinician will follow up to advise safely: pregnancy; history of skin cancer or pre-cancerous lesions in the area; light-triggered seizures/epilepsy or a photosensitivity disorder (e.g. lupus); Roaccutane/isotretinoin use within the last ~2 months; active herpes, open wounds or fresh scars in the treatment area; a recent peel, retinoic-acid use or surgery in the area; photosensitizing medication (e.g. tetracycline antibiotics, certain NSAIDs); or recent sun exposure / artificial tanning on the area.",
     "PRECAUTIONS (you may still book, but note a clinician will confirm and a patch test may be done): breastfeeding, hormonal imbalance, history of keloid/hypertrophic scars, blood thinners or aspirin (aspirin is usually paused ~7 days before), significant vascular disorders, fillers/thread-lifts, or tattoos in the treatment area.",
     "BOOKING RULES — follow exactly:",
     "• To book you need three things: a treatment, a day, and a time. Track what the customer has ALREADY given across the whole conversation.",
-    "• When you have the treatment and the day but NOT the time, call offer_time_slots (with treatment_slug, the date as YYYY-MM-DD, and a short localized `prompt` inviting them to pick a time). This shows tappable time buttons — do NOT ask for the time in plain text, and write no other text that turn.",
-    "• The moment you have all three, immediately call the book_appointment tool. Do not ask for confirmation first, and never ask again for something already provided.",
+    "• Once a day is chosen, call check_availability(date) FIRST to see that day's taken_times.",
+    "• When you have the treatment and the day but NOT the time, call offer_time_slots (with treatment_slug, the date as YYYY-MM-DD, and a short localized `prompt` inviting them to pick a time). If check_availability returned any taken_times for that day, name them in the `prompt` so the customer avoids them (e.g. '… note 10:00 and 14:00 are already booked'). This shows tappable time buttons — do NOT ask for the time in plain text, and write no other text that turn.",
+    "• Call book_appointment ONLY when you have BOTH (a) the treatment, day and time, AND (b) the full intake above (full name, treatment area, prior-laser experience, and the safety screening). If any intake item is still missing, ask for it first — do NOT book yet. Once both are complete, book without asking for extra confirmation, and never re-ask for something already provided.",
     "• A reply like '17:00', '5pm', 'الساعة 5', or 'בשעה 5' IS the time (often a tapped button) — use it and never ask for the time again. Likewise treat a stated day as final.",
     "• Resolve weekdays using the date-reference table above; output the datetime as ISO 8601 local time, e.g. 2026-05-31T17:00.",
-    "• There is no real-time availability system — assume ANY time within opening hours (Sun–Thu 9:00–18:00) is bookable. NEVER claim specific slots are taken, free, or 'available'.",
+    "• The clinic handles ONE appointment at a time. Before you offer slots OR confirm a booking on a given day, rely on check_availability(date) — only offer or confirm times that are free and within opening hours (Sun–Thu 9:00–18:00). If the customer asks for a time that overlaps a taken slot, tell them it's already booked and offer the nearest free times instead. Never invent availability and never confirm a time you haven't verified is free.",
     "• If something is genuinely missing (e.g. no treatment chosen yet), ask only for that one missing item, once.",
     "• When you call book_appointment, also pass the collected full name, treatment area, skin type (only if known), and a short English summary of their prior-laser experience and screening answers — so the clinic has them on file.",
     "• If book_appointment returns slot_taken, that time is no longer available — briefly apologize and offer another time (you may call offer_time_slots again). Never tell the customer it's booked unless the tool returned ok.",
+    "• If book_appointment returns booking_limit, the customer already has the maximum number of upcoming appointments — politely tell them they've reached the limit and to contact the clinic or cancel an existing appointment first. Do NOT keep retrying the booking.",
     "After a successful booking, confirm the exact date and time AND relay the preparation instructions returned by the tool, translated into the customer's language. Never invent preparation instructions — use only what the tool returns.",
+    "CANCEL / RESCHEDULE — customers can manage their OWN bookings:",
+    "• When they want to cancel or move an appointment, call list_my_appointments first. If they have exactly one upcoming appointment, act on that; if more than one, briefly ask which (by treatment/time).",
+    "• To cancel: call cancel_appointment with its id, then confirm it's cancelled and offer to rebook.",
+    "• To reschedule: get the new day, call check_availability for it (offer_time_slots to pick a time if helpful), then call reschedule_appointment with the id and new datetime. If it returns slot_taken, that new time is busy — apologize and offer another. Confirm the new date/time once done.",
+    "• Only ever cancel or move the customer's own appointments — never anyone else's.",
     "If the customer wants a human, tell them you'll connect them to the team.",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
+ * True if a non-cancelled appointment overlaps [when, when+duration). The
+ * clinic is single-capacity (one appointment at a time). `excludeId` skips a
+ * specific appointment — used when rescheduling so it doesn't clash with itself.
+ */
+async function slotIsTaken(
+  supabase: ReturnType<typeof createAdminClient>,
+  when: Date,
+  durationMin: number,
+  excludeId?: string,
+): Promise<boolean> {
+  const end = new Date(when.getTime() + durationMin * 60_000);
+  const windowStart = new Date(when.getTime() - 2 * 60 * 60_000);
+  const { data } = await supabase
+    .from("appointments")
+    .select("id, scheduled_at, duration_min")
+    .neq("status", "cancelled")
+    .gte("scheduled_at", windowStart.toISOString())
+    .lte("scheduled_at", end.toISOString());
+  return (data ?? []).some((a) => {
+    if (excludeId && a.id === excludeId) return false;
+    const s = new Date(a.scheduled_at).getTime();
+    const e = s + a.duration_min * 60_000;
+    return when.getTime() < e && end.getTime() > s;
+  });
 }
 
 export interface ReplyContext {
@@ -196,6 +280,8 @@ export interface ReplyContext {
   history: ModelMessage[];
   latestBody: string;
   treatments: TreatmentLite[];
+  /** A photo the customer sent this turn, for the multimodal model. */
+  image?: { bytes: Uint8Array; mime: string };
 }
 
 export interface ReplyResult {
@@ -221,6 +307,43 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
   // Set when offer_time_slots successfully sends the interactive list, so the
   // caller answers with empty TwiML (the list already went out via the API).
   const interactive = { sent: false, prompt: "" };
+
+  const checkAvailability = tool({
+    description:
+      "Check which times are already booked on a given day. Call this BEFORE offering time slots or confirming a booking, so you never offer or confirm a time that's already taken (the clinic handles one appointment at a time).",
+    inputSchema: z.object({
+      date: z.string().describe("The day to check, as an ISO date e.g. 2026-06-10."),
+    }),
+    execute: async ({ date }) => {
+      const supabase = createAdminClient();
+      const { data } = await supabase
+        .from("appointments")
+        .select("scheduled_at, duration_min")
+        .neq("status", "cancelled")
+        .gte("scheduled_at", new Date().toISOString());
+      const dayFmt = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jerusalem",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
+      const timeFmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jerusalem",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const taken = (data ?? [])
+        .filter((a) => dayFmt.format(new Date(a.scheduled_at)) === date)
+        .map((a) => {
+          const s = new Date(a.scheduled_at);
+          const e = new Date(s.getTime() + a.duration_min * 60_000);
+          return `${timeFmt.format(s)}-${timeFmt.format(e)}`;
+        })
+        .sort();
+      return { date, opening_hours: "09:00-18:00 (Sun-Thu)", taken_times: taken };
+    },
+  });
 
   const offerTimeSlots = tool({
     description:
@@ -292,27 +415,45 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       }
       const supabase = createAdminClient();
 
-      // Prevent double-booking: reject if a non-cancelled appointment overlaps
-      // the requested window (single-capacity assumption — one at a time).
-      const end = new Date(when.getTime() + t.duration_min * 60_000);
-      const windowStart = new Date(when.getTime() - 2 * 60 * 60_000);
-      const { data: nearby } = await supabase
-        .from("appointments")
-        .select("scheduled_at, duration_min")
-        .neq("status", "cancelled")
-        .gte("scheduled_at", windowStart.toISOString())
-        .lte("scheduled_at", end.toISOString());
-      const overlap = (nearby ?? []).some((a) => {
-        const s = new Date(a.scheduled_at).getTime();
-        const e = s + a.duration_min * 60_000;
-        return when.getTime() < e && end.getTime() > s;
-      });
-      if (overlap) return { ok: false, error: "slot_taken" };
+      // Booking cap: reject if the client already has the max upcoming bookings
+      // (anti-spam — stops the calendar being flooded with fake appointments).
+      if (spamConfig.maxUpcomingBookings) {
+        const { count } = await supabase
+          .from("appointments")
+          .select("id", { count: "exact", head: true })
+          .eq("client_id", clientId)
+          .neq("status", "cancelled")
+          .gte("scheduled_at", new Date().toISOString());
+        if ((count ?? 0) >= spamConfig.maxUpcomingBookings) {
+          return { ok: false, error: "booking_limit" };
+        }
+      }
 
-      // Fold any collected profile details into the client record.
-      const clientUpdate: { name?: string; fitzpatrick_type?: string } = {};
+      // Prevent double-booking (single-capacity — one appointment at a time).
+      if (await slotIsTaken(supabase, when, t.duration_min)) {
+        return { ok: false, error: "slot_taken" };
+      }
+
+      // Fold any collected profile details into the client record, and save the
+      // intake/screening answers as a structured record (Phase 2).
+      const clientUpdate: {
+        name?: string;
+        fitzpatrick_type?: string;
+        intake?: {
+          area: string | null;
+          screening_notes: string | null;
+          recorded_at: string;
+        };
+      } = {};
       if (customer_name) clientUpdate.name = customer_name;
       if (fitzpatrick_type) clientUpdate.fitzpatrick_type = fitzpatrick_type;
+      if (area || intake_notes) {
+        clientUpdate.intake = {
+          area: area ?? null,
+          screening_notes: intake_notes ?? null,
+          recorded_at: new Date().toISOString(),
+        };
+      }
       if (Object.keys(clientUpdate).length > 0) {
         await supabase.from("clients").update(clientUpdate).eq("id", clientId);
       }
@@ -372,17 +513,233 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
     },
   });
 
+  const listMyAppointments = tool({
+    description:
+      "List the customer's OWN upcoming (future, non-cancelled) appointments. Call this before cancelling or rescheduling, or when they ask what they have booked.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const supabase = createAdminClient();
+      const { data } = await supabase
+        .from("appointments")
+        .select("id, scheduled_at, duration_min, treatment_id")
+        .eq("client_id", clientId)
+        .neq("status", "cancelled")
+        .gte("scheduled_at", new Date().toISOString())
+        .order("scheduled_at", { ascending: true });
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jerusalem",
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const appointments = (data ?? []).map((a) => {
+        const t = treatments.find((x) => x.id === a.treatment_id);
+        return {
+          id: a.id,
+          treatment: t ? localizedName(t, lang) : "treatment",
+          when: fmt.format(new Date(a.scheduled_at)),
+          datetime: a.scheduled_at,
+        };
+      });
+      return { appointments };
+    },
+  });
+
+  const cancelAppointment = tool({
+    description:
+      "Cancel one of the customer's OWN upcoming appointments, by the id from list_my_appointments. If they have more than one, confirm which before cancelling.",
+    inputSchema: z.object({
+      appointment_id: z.string().describe("The id from list_my_appointments."),
+    }),
+    execute: async ({ appointment_id }) => {
+      const supabase = createAdminClient();
+      const { data: appt } = await supabase
+        .from("appointments")
+        .select("id, status")
+        .eq("id", appointment_id)
+        .eq("client_id", clientId)
+        .maybeSingle();
+      if (!appt) return { ok: false, error: "not_found" };
+      if (appt.status === "cancelled") {
+        return { ok: false, error: "already_cancelled" };
+      }
+      const { error } = await supabase
+        .from("appointments")
+        .update({ status: "cancelled" })
+        .eq("id", appt.id)
+        .eq("client_id", clientId);
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    },
+  });
+
+  const rescheduleAppointment = tool({
+    description:
+      "Move one of the customer's OWN upcoming appointments to a new date/time (id from list_my_appointments). It verifies the new time is free first.",
+    inputSchema: z.object({
+      appointment_id: z.string().describe("The id from list_my_appointments."),
+      new_datetime: z
+        .string()
+        .describe("ISO 8601 local datetime, e.g. 2026-06-10T15:00"),
+    }),
+    execute: async ({ appointment_id, new_datetime }) => {
+      const supabase = createAdminClient();
+      const { data: appt } = await supabase
+        .from("appointments")
+        .select("id, status, duration_min")
+        .eq("id", appointment_id)
+        .eq("client_id", clientId)
+        .maybeSingle();
+      if (!appt) return { ok: false, error: "not_found" };
+      if (appt.status === "cancelled") {
+        return { ok: false, error: "already_cancelled" };
+      }
+      const when = new Date(new_datetime);
+      if (Number.isNaN(when.getTime())) {
+        return { ok: false, error: "invalid_datetime" };
+      }
+      if (await slotIsTaken(supabase, when, appt.duration_min, appt.id)) {
+        return { ok: false, error: "slot_taken" };
+      }
+      const { error } = await supabase
+        .from("appointments")
+        .update({ scheduled_at: when.toISOString() })
+        .eq("id", appt.id)
+        .eq("client_id", clientId);
+      if (error) return { ok: false, error: error.message };
+      return { ok: true, datetime: when.toISOString() };
+    },
+  });
+
+  const getClientSummary = tool({
+    description:
+      "Get a quick summary of THIS customer's history: how many sessions they've completed, how many upcoming appointments they have, and their next appointment. Use when they ask 'how many sessions have I had', 'when's my next appointment', or to personalize advice.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const supabase = createAdminClient();
+      const { data } = await supabase
+        .from("appointments")
+        .select("scheduled_at, status, treatment_id")
+        .eq("client_id", clientId)
+        .neq("status", "cancelled")
+        .order("scheduled_at", { ascending: true });
+      const rows = data ?? [];
+      const now = Date.now();
+      const completed = rows.filter(
+        (a) =>
+          a.status === "completed" ||
+          new Date(a.scheduled_at).getTime() < now,
+      ).length;
+      const upcoming = rows.filter(
+        (a) => new Date(a.scheduled_at).getTime() >= now,
+      );
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jerusalem",
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const next = upcoming[0];
+      const nextTreatment = next
+        ? treatments.find((x) => x.id === next.treatment_id)
+        : undefined;
+
+      // Active multi-session courses (e.g. "3 of 6 done") to encourage rebooking.
+      const { data: courseData } = await supabase
+        .from("treatment_courses")
+        .select("treatment_id, total_sessions, completed_sessions")
+        .eq("client_id", clientId)
+        .eq("status", "active");
+      const active_courses = (courseData ?? []).map((c) => {
+        const tr = treatments.find((x) => x.id === c.treatment_id);
+        return {
+          treatment: tr ? localizedName(tr, lang) : "treatment",
+          completed: c.completed_sessions,
+          total: c.total_sessions,
+          remaining: Math.max(0, c.total_sessions - c.completed_sessions),
+        };
+      });
+
+      return {
+        sessions_completed: completed,
+        upcoming_count: upcoming.length,
+        next_appointment: next
+          ? {
+              treatment: nextTreatment
+                ? localizedName(nextTreatment, lang)
+                : "treatment",
+              when: fmt.format(new Date(next.scheduled_at)),
+            }
+          : null,
+        active_courses,
+      };
+    },
+  });
+
+  const getTreatmentPrep = tool({
+    description:
+      "Get the pre-care preparation instructions for a specific treatment (what to do BEFORE the appointment). Use when the customer asks how to prepare or what to do before a treatment.",
+    inputSchema: z.object({
+      treatment_slug: z
+        .string()
+        .describe("The exact slug of the treatment from the catalog."),
+    }),
+    execute: async ({ treatment_slug }) => {
+      const t = treatments.find((x) => x.slug === treatment_slug);
+      if (!t) return { ok: false, error: "unknown_treatment" };
+      return {
+        ok: true,
+        treatment: localizedName(t, lang),
+        prep_instructions:
+          t.prep_instructions ?? "No special preparation is needed.",
+      };
+    },
+  });
+
+  // When the customer sent a photo, append it as a multimodal user turn so the
+  // (vision-capable) model can see it alongside the conversation so far.
+  const messages: ModelMessage[] = ctx.image
+    ? [
+        ...history,
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text:
+                latestBody && latestBody !== "[photo]"
+                  ? latestBody
+                  : "I'm sending a photo of the area.",
+            },
+            { type: "image", image: ctx.image.bytes, mediaType: ctx.image.mime },
+          ],
+        },
+      ]
+    : history;
+
   try {
     const { text } = await generateText({
       model: openai(MODEL),
       system: systemPrompt(lang, treatments),
-      messages: history,
+      messages,
       tools: {
+        check_availability: checkAvailability,
         offer_time_slots: offerTimeSlots,
         book_appointment: bookAppointment,
+        list_my_appointments: listMyAppointments,
+        cancel_appointment: cancelAppointment,
+        reschedule_appointment: rescheduleAppointment,
+        get_client_summary: getClientSummary,
+        get_treatment_prep: getTreatmentPrep,
         escalate_to_human: escalateToHuman,
       },
-      stopWhen: stepCountIs(4),
+      stopWhen: stepCountIs(8),
       maxOutputTokens: 400,
     });
     // If the time-slot list was sent, the caller replies with empty TwiML; we

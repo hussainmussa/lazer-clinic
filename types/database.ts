@@ -39,6 +39,13 @@ export type AppointmentStatus =
   | "completed"
   | "cancelled"
   | "no_show";
+export type PipelineStage =
+  | "lead"
+  | "consult"
+  | "active"
+  | "maintenance"
+  | "dormant";
+export type CourseStatus = "active" | "completed" | "paused" | "cancelled";
 
 export interface Database {
   public: {
@@ -75,6 +82,13 @@ export interface Database {
           status: ClientStatus;
           created_at: string;
           last_contact_at: string | null;
+          /** Staff member who owns/handles this client (Phase 2). */
+          assigned_to: string | null;
+          /** Lifecycle stage in the client pipeline (Phase 2). */
+          pipeline_stage: PipelineStage;
+          /** Structured intake/screening answers captured by the bot (Phase 2). */
+          intake: Json | null;
+          consent_signed_at: string | null;
         };
         Insert: {
           id?: string;
@@ -86,6 +100,10 @@ export interface Database {
           status?: ClientStatus;
           created_at?: string;
           last_contact_at?: string | null;
+          assigned_to?: string | null;
+          pipeline_stage?: PipelineStage;
+          intake?: Json | null;
+          consent_signed_at?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["clients"]["Insert"]>;
         Relationships: [];
@@ -234,6 +252,12 @@ export interface Database {
           cal_com_booking_id: string | null;
           notes: string | null;
           created_at: string;
+          /** Optional link to a multi-session treatment course (Phase 2). */
+          course_id: string | null;
+          /** Notification send-timestamps — dedupe reminders/post-care (Phase 4). */
+          reminder_24h_at: string | null;
+          reminder_2h_at: string | null;
+          postcare_at: string | null;
         };
         Insert: {
           id?: string;
@@ -245,6 +269,10 @@ export interface Database {
           cal_com_booking_id?: string | null;
           notes?: string | null;
           created_at?: string;
+          course_id?: string | null;
+          reminder_24h_at?: string | null;
+          reminder_2h_at?: string | null;
+          postcare_at?: string | null;
         };
         Update: Partial<
           Database["public"]["Tables"]["appointments"]["Insert"]
@@ -260,6 +288,87 @@ export interface Database {
             foreignKeyName: "appointments_treatment_id_fkey";
             columns: ["treatment_id"];
             referencedRelation: "treatments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      treatment_courses: {
+        Row: {
+          id: string;
+          client_id: string;
+          treatment_id: string;
+          total_sessions: number;
+          completed_sessions: number;
+          status: CourseStatus;
+          interval_weeks: number | null;
+          notes: string | null;
+          started_at: string | null;
+          created_at: string;
+          updated_at: string;
+          /** When the check-ups cron last nudged this course (Phase 3). */
+          last_nudge_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          treatment_id: string;
+          total_sessions?: number;
+          completed_sessions?: number;
+          status?: CourseStatus;
+          interval_weeks?: number | null;
+          notes?: string | null;
+          started_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          last_nudge_at?: string | null;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["treatment_courses"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "treatment_courses_client_id_fkey";
+            columns: ["client_id"];
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "treatment_courses_treatment_id_fkey";
+            columns: ["treatment_id"];
+            referencedRelation: "treatments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      follow_ups: {
+        Row: {
+          id: string;
+          client_id: string;
+          assigned_to: string | null;
+          title: string;
+          due_date: string | null;
+          done: boolean;
+          created_by: string | null;
+          created_at: string;
+          completed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          assigned_to?: string | null;
+          title: string;
+          due_date?: string | null;
+          done?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          completed_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["follow_ups"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "follow_ups_client_id_fkey";
+            columns: ["client_id"];
+            referencedRelation: "clients";
             referencedColumns: ["id"];
           },
         ];
@@ -289,3 +398,6 @@ export type Message = Database["public"]["Tables"]["messages"]["Row"];
 export type Handoff = Database["public"]["Tables"]["handoffs"]["Row"];
 export type Treatment = Database["public"]["Tables"]["treatments"]["Row"];
 export type Appointment = Database["public"]["Tables"]["appointments"]["Row"];
+export type TreatmentCourse =
+  Database["public"]["Tables"]["treatment_courses"]["Row"];
+export type FollowUp = Database["public"]["Tables"]["follow_ups"]["Row"];

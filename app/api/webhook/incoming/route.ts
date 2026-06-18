@@ -3,17 +3,53 @@ import type { ModelMessage } from "ai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   BOT,
-  LANGUAGE_MENU,
+  detectLanguage,
   generateReply,
-  parseLanguageChoice,
   type TreatmentLite,
 } from "@/lib/bot-reply";
-import { interactiveMenuConfigured, sendLanguageMenu } from "@/lib/whatsapp";
 import { isValidTwilioSignature } from "@/lib/twilio-signature";
+import {
+  fetchTwilioMedia,
+  isAudioType,
+  isImageType,
+  transcribeAudio,
+} from "@/lib/media";
+import {
+  checkInbound,
+  clampMessage,
+  globalReplyAllowed,
+  recordGlobalReply,
+  spamConfig,
+} from "@/lib/spam-guard";
 import type { Locale } from "@/types/database";
 
 // Needs the Node runtime (service-role supabase-js client + Buffer).
 export const runtime = "nodejs";
+
+// The active treatment catalog rarely changes, so cache it in-memory briefly to
+// skip a Supabase round-trip on every inbound message (shaves latency off the
+// hot path). A short TTL keeps edits in the CRM visible within the minute.
+const TREATMENTS_TTL_MS = 60_000;
+let treatmentsCache: { at: number; data: TreatmentLite[] } | null = null;
+
+async function getActiveTreatments(
+  supabase: ReturnType<typeof createAdminClient>,
+): Promise<TreatmentLite[]> {
+  if (treatmentsCache && Date.now() - treatmentsCache.at < TREATMENTS_TTL_MS) {
+    return treatmentsCache.data;
+  }
+  const { data } = await supabase
+    .from("treatments")
+    .select(
+      "id, slug, name_en, name_he, name_ar, description, duration_min, price_range, prep_instructions, contraindications, ideal_for",
+    )
+    .eq("active", true)
+    .order("name_en", { ascending: true })
+    .returns<TreatmentLite[]>();
+  const list = data ?? [];
+  if (data) treatmentsCache = { at: Date.now(), data: list };
+  return list;
+}
 
 /**
  * Twilio WhatsApp inbound webhook (a stand-in for the future bot project).
@@ -92,21 +128,55 @@ export async function POST(request: NextRequest) {
   }
 
   const from = params.From ?? "";
-  const body = (params.Body ?? "").trim();
   const profileName = params.ProfileName ?? "";
   const sid = params.MessageSid ?? "";
-  // When the user taps a quick-reply button, Twilio sends its payload here.
-  const buttonPayload = params.ButtonPayload ?? "";
   const phone = from.replace(/^whatsapp:/, "").trim();
+  if (!phone) return twiml();
 
-  if (!phone || !body) return twiml();
+  // Per-number rate limit (in-memory, pre-DB). A number already in cooldown is
+  // dropped silently here — the cheapest possible path: no DB, no LLM (and no
+  // media fetch/transcription). A fresh trip is handled after we have a convo.
+  const rate = checkInbound(phone);
+  if (rate.state === "cooldown") return twiml();
+
+  // Message-size cap: truncate oversized bodies before they cost LLM tokens.
+  let body = clampMessage((params.Body ?? "").trim()).text;
+  // Inbound media: WhatsApp voice notes and photos arrive as MediaUrl0 + type.
+  let image: { bytes: Uint8Array; mime: string } | undefined;
+  const numMedia = Number(params.NumMedia ?? "0") || 0;
+  const mediaUrl = numMedia > 0 ? (params.MediaUrl0 ?? "") : "";
+  const mediaType = numMedia > 0 ? (params.MediaContentType0 ?? "") : "";
+
+  if (mediaUrl && isAudioType(mediaType)) {
+    // Voice note → transcribe (any language) and treat it as the message body.
+    try {
+      const { bytes, contentType } = await fetchTwilioMedia(mediaUrl);
+      const text = await transcribeAudio(bytes, contentType);
+      if (text) body = clampMessage(text).text;
+    } catch (err) {
+      console.error("[webhook] voice transcription failed:", err);
+    }
+  } else if (mediaUrl && isImageType(mediaType)) {
+    // Photo → fetch bytes for the vision model; keep any caption as the body.
+    try {
+      const { bytes, contentType } = await fetchTwilioMedia(mediaUrl);
+      image = { bytes, mime: contentType };
+      if (!body) body = "[photo]";
+    } catch (err) {
+      console.error("[webhook] image fetch failed:", err);
+    }
+  }
+
+  // Nothing usable (empty text and no photo) → acknowledge silently.
+  if (!body && !image) return twiml();
 
   const supabase = createAdminClient();
   const now = new Date().toISOString();
 
-  // 1. Find or create the client by phone (carrying their saved language).
+  // 1. Find or create the client by phone (their saved language is only a
+  //    fallback now — the reply language is detected per-message below).
   let clientId: string;
-  let lang: Locale | null = null;
+  let storedLang: Locale | null = null;
   const { data: existingClient } = await supabase
     .from("clients")
     .select("id, preferred_language")
@@ -114,7 +184,7 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
   if (existingClient) {
     clientId = existingClient.id;
-    lang = existingClient.preferred_language;
+    storedLang = existingClient.preferred_language;
   } else {
     const { data: created, error } = await supabase
       .from("clients")
@@ -158,31 +228,42 @@ export async function POST(request: NextRequest) {
     conversation = created;
   }
 
-  // 3. Record the inbound message + touch the client/conversation.
-  await supabase.from("messages").insert({
-    conversation_id: conversation.id,
-    role: "client",
-    content: body,
-    twilio_message_sid: sid || null,
-  });
-  await supabase
-    .from("clients")
-    .update({ last_contact_at: now })
-    .eq("id", clientId);
-  await supabase
-    .from("conversations")
-    .update({ updated_at: now })
-    .eq("id", conversation.id);
+  // Detect the language of THIS message so the bot mirrors whatever language
+  // the customer writes in, and follows them if they switch mid-conversation.
+  // Script-neutral messages (e.g. a tapped "17:00") keep the last known one.
+  const lang: Locale = detectLanguage(body, storedLang ?? "en");
+
+  // 3. Record the inbound message, touch the client (and persist the detected
+  //    language when it changed), and touch the conversation — in parallel.
+  const clientUpdate: { last_contact_at: string; preferred_language?: Locale } = {
+    last_contact_at: now,
+  };
+  if (lang !== storedLang) clientUpdate.preferred_language = lang;
+  await Promise.all([
+    supabase.from("messages").insert({
+      conversation_id: conversation.id,
+      role: "client",
+      content: body,
+      twilio_message_sid: sid || null,
+    }),
+    supabase.from("clients").update(clientUpdate).eq("id", clientId),
+    supabase
+      .from("conversations")
+      .update({ updated_at: now })
+      .eq("id", conversation.id),
+  ]);
 
   // Helper: record a bot reply and answer Twilio.
   const reply = async (text: string) => {
-    await supabase
-      .from("messages")
-      .insert({ conversation_id: conversation!.id, role: "bot", content: text });
-    await supabase
-      .from("conversations")
-      .update({ updated_at: new Date().toISOString() })
-      .eq("id", conversation!.id);
+    await Promise.all([
+      supabase
+        .from("messages")
+        .insert({ conversation_id: conversation!.id, role: "bot", content: text }),
+      supabase
+        .from("conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", conversation!.id),
+    ]);
     return twiml(text);
   };
 
@@ -192,6 +273,28 @@ export async function POST(request: NextRequest) {
     conversation.status === "handoff_pending"
   ) {
     return twiml();
+  }
+
+  // 4b. Rate limit just tripped for this number → apply the configured action
+  //     (already-limited repeats were dropped silently before any DB work).
+  //     Default: hand off to staff; the bot then stays quiet via the status
+  //     check above for the rest of the cooldown.
+  if (rate.state === "tripped") {
+    console.warn(`[webhook] rate limit tripped (${rate.reason}) for ${phone}`);
+    if (spamConfig.onLimit === "silent") return twiml();
+    if (spamConfig.onLimit === "warn") return reply(BOT[lang].slowDown);
+    await supabase.from("handoffs").insert({
+      conversation_id: conversation.id,
+      reason: `Possible spam — rate limit (${rate.reason})`,
+      summary: body.slice(0, 280),
+      priority: "normal",
+      status: "pending",
+    });
+    await supabase
+      .from("conversations")
+      .update({ status: "handoff_pending", updated_at: now })
+      .eq("id", conversation.id);
+    return reply(BOT[lang].handoff);
   }
 
   // 5. Escalate to a human on request (works in any language / state).
@@ -208,67 +311,39 @@ export async function POST(request: NextRequest) {
       .from("conversations")
       .update({ status: "handoff_pending", updated_at: now })
       .eq("id", conversation.id);
-    return reply(BOT[lang ?? "en"].handoff);
+    return reply(BOT[lang].handoff);
   }
 
-  // 6. Language selection: no language saved yet → menu, or accept a choice.
-  //    A tapped button arrives as ButtonPayload ("en"/"he"/"ar"); a typed
-  //    reply ("1"/"english"/native name) is parsed from the body.
-  if (!lang) {
-    const choice = parseLanguageChoice(buttonPayload || body);
-    if (choice) {
-      await supabase
-        .from("clients")
-        .update({ preferred_language: choice })
-        .eq("id", clientId);
-      return reply(`${BOT[choice].langSet}\n\n${BOT[choice].welcome}`);
-    }
-    // Show the menu: tappable buttons if configured, else numbered text.
-    if (interactiveMenuConfigured()) {
-      const sent = await sendLanguageMenu(phone);
-      if (sent.ok) {
-        // Record the menu for the CRM transcript; it was delivered via the API.
-        await supabase.from("messages").insert({
-          conversation_id: conversation.id,
-          role: "bot",
-          content: LANGUAGE_MENU,
-        });
-        await supabase
-          .from("conversations")
-          .update({ updated_at: new Date().toISOString() })
-          .eq("id", conversation.id);
-        return twiml();
-      }
-      // Interactive send failed (e.g. sandbox limitation) → fall back to text.
-    }
-    return reply(LANGUAGE_MENU);
+  // 6. Global circuit breaker — if the bot is over its hourly reply cap across
+  //    all users, skip the (expensive) LLM entirely and tell the customer a
+  //    team member will follow up. A cost backstop if traffic spikes/abuses.
+  if (!globalReplyAllowed()) {
+    console.warn("[webhook] global hourly reply cap reached — deferring to staff");
+    return reply(BOT[lang].busy);
   }
+  recordGlobalReply();
 
   // 7. Localized reply — LLM with full conversation context (or rule fallback).
-  // Most-recent 20 messages, newest-first from the DB, then reversed back to
+  // Fetch the recent transcript and the (cached) treatment catalog in parallel.
+  // History: most-recent 20 messages newest-first, then reversed back to
   // chronological order (oldest→newest, ending with the current message).
-  const { data: hist } = await supabase
-    .from("messages")
-    .select("role, content, created_at")
-    .eq("conversation_id", conversation.id)
-    .order("created_at", { ascending: false })
-    .limit(20)
-    .returns<{ role: string; content: string; created_at: string }[]>();
+  const [hist, treatments] = await Promise.all([
+    supabase
+      .from("messages")
+      .select("role, content, created_at")
+      .eq("conversation_id", conversation.id)
+      .order("created_at", { ascending: false })
+      .limit(20)
+      .returns<{ role: string; content: string; created_at: string }[]>()
+      .then((r) => r.data),
+    getActiveTreatments(supabase),
+  ]);
   const messages: ModelMessage[] = (hist ?? [])
     .reverse()
     .map((m) => ({
       role: m.role === "client" ? "user" : "assistant",
       content: m.content,
     }));
-
-  const { data: treatments } = await supabase
-    .from("treatments")
-    .select(
-      "id, slug, name_en, name_he, name_ar, description, duration_min, price_range, prep_instructions, contraindications",
-    )
-    .eq("active", true)
-    .order("name_en", { ascending: true })
-    .returns<TreatmentLite[]>();
 
   const result = await generateReply({
     lang,
@@ -277,21 +352,24 @@ export async function POST(request: NextRequest) {
     phone,
     history: messages,
     latestBody: body,
-    treatments: treatments ?? [],
+    treatments,
+    image,
   });
 
   if (result.interactiveSent) {
     // The time-slot list was already sent via the API; log it for the CRM
     // transcript and answer Twilio with an empty response.
-    await supabase.from("messages").insert({
-      conversation_id: conversation.id,
-      role: "bot",
-      content: result.reply,
-    });
-    await supabase
-      .from("conversations")
-      .update({ updated_at: new Date().toISOString() })
-      .eq("id", conversation.id);
+    await Promise.all([
+      supabase.from("messages").insert({
+        conversation_id: conversation.id,
+        role: "bot",
+        content: result.reply,
+      }),
+      supabase
+        .from("conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", conversation.id),
+    ]);
     return twiml();
   }
 

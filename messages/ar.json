@@ -31,7 +31,8 @@
     "noResults": "لا توجد نتائج",
     "minutes": "د",
     "copy": "نسخ",
-    "new": "جديد"
+    "new": "جديد",
+    "viewAll": "عرض الكل"
   },
   "nav": {
     "dashboard": "لوحة التحكم",
@@ -41,7 +42,10 @@
     "treatments": "العلاجات",
     "staff": "الطاقم",
     "settings": "الإعدادات",
-    "menu": "القائمة"
+    "menu": "القائمة",
+    "sectionWorkspace": "مساحة العمل",
+    "sectionCatalog": "الكتالوج",
+    "sectionAdmin": "الإدارة"
   },
   "auth": {
     "title": "تسجيل الدخول",
@@ -68,7 +72,15 @@
     "viewAppointments": "عرض المواعيد",
     "viewClients": "عرض العملاء",
     "recentHandoffs": "أحدث التحويلات",
-    "noHandoffs": "لا توجد تحويلات معلّقة — البوت يتولّى كل شيء."
+    "noHandoffs": "لا توجد تحويلات معلّقة — البوت يتولّى كل شيء.",
+    "totalClients": "إجمالي العملاء",
+    "totalClientsHint": "كل من في النظام",
+    "upcomingAppointments": "القادمة (7 أيام)",
+    "upcomingAppointmentsHint": "المجدولة خلال الأسبوع القادم",
+    "activeTreatments": "العلاجات النشطة",
+    "activeTreatmentsHint": "متاحة للحجز",
+    "todaysSchedule": "جدول اليوم",
+    "noScheduleToday": "لا توجد مواعيد مجدولة لليوم."
   },
   "clients": {
     "title": "العملاء",
@@ -81,8 +93,11 @@
     "columnStatus": "الحالة",
     "columnLastContact": "آخر تواصل",
     "neverContacted": "لا يوجد",
-    "empty": "لا يوجد عملاء بعد. سيظهرون هنا بمجرد أن يضيفهم البوت أو الطاقم.",
-    "emptySearch": "لا يوجد عملاء يطابقون البحث.",
+    "empty": "لا يوجد عملاء بعد",
+    "emptyDescription": "يُضاف العملاء الجدد تلقائيًا من واتساب، أو يمكنك إضافتهم يدويًا.",
+    "emptySearch": "لا توجد نتائج",
+    "emptySearchDescription": "جرّب اسمًا أو رقم هاتف مختلفًا.",
+    "countLabel": "{count} معروض",
     "status": {
       "new": "جديد",
       "active": "نشط",
@@ -114,7 +129,58 @@
     "profileSaved": "تم تحديث الملف.",
     "noteAdded": "تمت إضافة الملاحظة.",
     "openConversation": "فتح",
-    "lastMessage": "آخر رسالة {date}"
+    "lastMessage": "آخر رسالة {date}",
+    "visitsCompleted": "الزيارات المكتملة",
+    "upcoming": "القادمة",
+    "nextAppointment": "الموعد القادم",
+    "noUpcoming": "لا يوجد موعد مجدول",
+    "preCare": "قبل موعدك القادم",
+    "preCareNone": "لا يوجد موعد قادم بعد. ستظهر تعليمات التحضير هنا بمجرد الحجز.",
+    "postCare": "العناية بعد العلاج",
+    "postCareBody": "ضع/ي واقي شمس SPF 50+ على المنطقة المُعالَجة لمدة ~4 أسابيع. تجنّب/ي الساونا والاستحمام الساخن والمجهود الشديد لمدة 24–48 ساعة. الاحمرار الخفيف لفترة قصيرة طبيعي."
+  },
+  "handling": {
+    "title": "الإدارة",
+    "ownership": "المسؤولية",
+    "owner": "المسؤول",
+    "unassigned": "غير مُسند",
+    "pipeline": "المرحلة",
+    "stage": {
+      "lead": "عميل محتمل",
+      "consult": "استشارة",
+      "active": "نشط",
+      "maintenance": "متابعة",
+      "dormant": "خامل"
+    },
+    "courses": "برامج العلاج",
+    "addCourse": "إضافة برنامج",
+    "noCourses": "لا توجد برامج علاج بعد. أضف واحدًا لتتبّع الجلسات.",
+    "selectTreatment": "العلاج",
+    "sessions": "الجلسات",
+    "everyWeeks": "كل (أسبوع)",
+    "sessionsOf": "{done} من {total}",
+    "logSession": "تسجيل جلسة",
+    "undoSession": "تراجع عن جلسة",
+    "courseStatus": {
+      "active": "نشط",
+      "completed": "مكتمل",
+      "paused": "متوقف",
+      "cancelled": "ملغى"
+    },
+    "followUps": "المتابعات",
+    "addFollowUp": "إضافة",
+    "followUpTitle": "مهمة",
+    "followUpPlaceholder": "مثال: الاتصال لإعادة الحجز خلال 6 أسابيع",
+    "dueDate": "تاريخ الاستحقاق",
+    "noFollowUps": "لا توجد متابعات. أضف تذكيرًا حتى لا يفوتك شيء.",
+    "due": "حتى {date}",
+    "markDone": "وضع علامة تم",
+    "reopen": "إعادة فتح",
+    "intake": "الاستبيان والموافقة",
+    "noIntake": "لم يُجمع استبيان بعد. سيحفظ البوت إجابات الفحص هنا.",
+    "consentSigned": "الموافقة محفوظة ({date})",
+    "consentNone": "لا توجد موافقة محفوظة",
+    "saved": "تم الحفظ."
   },
   "conversation": {
     "title": "محادثة",
@@ -170,6 +236,9 @@
     "clinician": "المعالِج",
     "treatment": "العلاج",
     "time": "الوقت",
+    "duration": "المدة",
+    "phone": "الهاتف",
+    "legend": "دليل الحالة",
     "notes": "ملاحظات",
     "confirm": "تأكيد",
     "cancel": "إلغاء الموعد",
@@ -199,6 +268,17 @@
     "deleteTreatment": "حذف العلاج",
     "deleteConfirm": "هل تريد حذف «{name}»؟ لا يمكن التراجع عن ذلك.",
     "empty": "لم تُعرَّف علاجات بعد.",
+    "emptySearch": "لا توجد علاجات تطابق البحث.",
+    "searchPlaceholder": "ابحث في العلاجات…",
+    "inactive": "غير نشط",
+    "category": {
+      "hairRemoval": "إزالة الشعر",
+      "vascular": "الأوعية الدموية",
+      "nail": "العناية بالأظافر",
+      "skin": "آفات الجلد",
+      "pigmentation": "التصبّغات",
+      "other": "تجميلي"
+    },
     "readOnlyNotice": "لديك صلاحية عرض فقط للعلاجات.",
     "columnName": "الاسم",
     "columnDuration": "المدة",

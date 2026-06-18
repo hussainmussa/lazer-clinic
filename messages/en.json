@@ -31,7 +31,8 @@
     "noResults": "No results found",
     "minutes": "min",
     "copy": "Copy",
-    "new": "New"
+    "new": "New",
+    "viewAll": "View all"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -41,7 +42,10 @@
     "treatments": "Treatments",
     "staff": "Staff",
     "settings": "Settings",
-    "menu": "Menu"
+    "menu": "Menu",
+    "sectionWorkspace": "Workspace",
+    "sectionCatalog": "Catalog",
+    "sectionAdmin": "Administration"
   },
   "auth": {
     "title": "Sign in",
@@ -68,7 +72,15 @@
     "viewAppointments": "View appointments",
     "viewClients": "View clients",
     "recentHandoffs": "Recent handoffs",
-    "noHandoffs": "No handoffs pending — the bot is handling everything."
+    "noHandoffs": "No handoffs pending — the bot is handling everything.",
+    "totalClients": "Total clients",
+    "totalClientsHint": "Everyone in the CRM",
+    "upcomingAppointments": "Upcoming (7 days)",
+    "upcomingAppointmentsHint": "Scheduled in the next week",
+    "activeTreatments": "Active treatments",
+    "activeTreatmentsHint": "Available to book",
+    "todaysSchedule": "Today's schedule",
+    "noScheduleToday": "No appointments scheduled for today."
   },
   "clients": {
     "title": "Clients",
@@ -81,8 +93,11 @@
     "columnStatus": "Status",
     "columnLastContact": "Last contact",
     "neverContacted": "Never",
-    "empty": "No clients yet. They'll appear here once the bot or staff add them.",
-    "emptySearch": "No clients match your search.",
+    "empty": "No clients yet",
+    "emptyDescription": "New clients are added automatically from WhatsApp, or you can add one manually.",
+    "emptySearch": "No matches",
+    "emptySearchDescription": "Try a different name or phone number.",
+    "countLabel": "{count} shown",
     "status": {
       "new": "New",
       "active": "Active",
@@ -114,7 +129,58 @@
     "profileSaved": "Profile updated.",
     "noteAdded": "Note added.",
     "openConversation": "Open",
-    "lastMessage": "Last message {date}"
+    "lastMessage": "Last message {date}",
+    "visitsCompleted": "Visits completed",
+    "upcoming": "Upcoming",
+    "nextAppointment": "Next appointment",
+    "noUpcoming": "None scheduled",
+    "preCare": "Before next visit",
+    "preCareNone": "No upcoming appointment yet. Pre-care instructions appear here once one is booked.",
+    "postCare": "After-care",
+    "postCareBody": "Use SPF 50+ on the treated area for ~4 weeks. Avoid sauna, hot showers and intense exercise for 24–48 hours. Mild redness for a short time is normal."
+  },
+  "handling": {
+    "title": "Handling",
+    "ownership": "Ownership",
+    "owner": "Owner",
+    "unassigned": "Unassigned",
+    "pipeline": "Stage",
+    "stage": {
+      "lead": "Lead",
+      "consult": "Consult",
+      "active": "Active",
+      "maintenance": "Maintenance",
+      "dormant": "Dormant"
+    },
+    "courses": "Treatment courses",
+    "addCourse": "Add course",
+    "noCourses": "No treatment courses yet. Add one to track sessions.",
+    "selectTreatment": "Treatment",
+    "sessions": "Sessions",
+    "everyWeeks": "Every (wks)",
+    "sessionsOf": "{done} of {total}",
+    "logSession": "Log session",
+    "undoSession": "Undo a session",
+    "courseStatus": {
+      "active": "Active",
+      "completed": "Completed",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    },
+    "followUps": "Follow-ups",
+    "addFollowUp": "Add",
+    "followUpTitle": "Task",
+    "followUpPlaceholder": "e.g. Call to rebook in 6 weeks",
+    "dueDate": "Due date",
+    "noFollowUps": "No follow-ups. Add a reminder so nothing slips.",
+    "due": "Due {date}",
+    "markDone": "Mark done",
+    "reopen": "Reopen",
+    "intake": "Intake & consent",
+    "noIntake": "No intake captured yet. The bot will save screening answers here.",
+    "consentSigned": "Consent on file ({date})",
+    "consentNone": "No consent on file",
+    "saved": "Saved."
   },
   "conversation": {
     "title": "Conversation",
@@ -170,6 +236,9 @@
     "clinician": "Clinician",
     "treatment": "Treatment",
     "time": "Time",
+    "duration": "Duration",
+    "phone": "Phone",
+    "legend": "Status key",
     "notes": "Notes",
     "confirm": "Confirm",
     "cancel": "Cancel appointment",
@@ -199,6 +268,17 @@
     "deleteTreatment": "Delete treatment",
     "deleteConfirm": "Delete \"{name}\"? This can't be undone.",
     "empty": "No treatments defined yet.",
+    "emptySearch": "No treatments match your search.",
+    "searchPlaceholder": "Search treatments…",
+    "inactive": "Inactive",
+    "category": {
+      "hairRemoval": "Hair removal",
+      "vascular": "Vascular",
+      "nail": "Nail care",
+      "skin": "Skin lesions",
+      "pigmentation": "Pigmentation",
+      "other": "Aesthetic"
+    },
     "readOnlyNotice": "You have read-only access to treatments.",
     "columnName": "Name",
     "columnDuration": "Duration",

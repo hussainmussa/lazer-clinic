@@ -3,11 +3,15 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   ArrowLeft,
+  CalendarClock,
   CalendarDays,
+  CheckCircle2,
   Droplet,
+  HeartPulse,
   Languages,
   MessageSquare,
   Phone,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -29,11 +33,14 @@ import type {
   Appointment,
   Client,
   Conversation,
+  FollowUp,
   Locale,
   Treatment,
+  TreatmentCourse,
 } from "@/types/database";
 import { EditProfileDialog } from "./edit-profile-dialog";
 import { NoteForm } from "./note-form";
+import { ClientHandling } from "./client-handling";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +53,16 @@ type AppointmentRow = Pick<
   Appointment,
   "id" | "status" | "scheduled_at" | "duration_min"
 > & {
+  treatment: Pick<
+    Treatment,
+    "name_en" | "name_he" | "name_ar" | "prep_instructions"
+  > | null;
+};
+
+type CourseQueryRow = TreatmentCourse & {
   treatment: Pick<Treatment, "name_en" | "name_he" | "name_ar"> | null;
 };
+type TreatmentOption = Pick<Treatment, "id" | "name_en" | "name_he" | "name_ar">;
 
 function Field({
   icon: Icon,
@@ -73,6 +88,30 @@ function Field({
   );
 }
 
+function SummaryTile({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-3 pt-6">
+        <div className="bg-brand-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md">
+          <Icon className="size-5" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="truncate text-sm font-semibold tabular-nums">{value}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default async function ClientDetailPage({
   params,
 }: {
@@ -81,6 +120,7 @@ export default async function ClientDetailPage({
   const { id } = await params;
   const supabase = await createClient();
   const t = await getTranslations("clientDetail");
+  const th = await getTranslations("handling");
   const tcl = await getTranslations("clients");
   const tc = await getTranslations("common");
   const tl = await getTranslations("languages");
@@ -96,7 +136,14 @@ export default async function ClientDetailPage({
 
   if (!client) notFound();
 
-  const [conversationsRes, appointmentsRes] = await Promise.all([
+  const [
+    conversationsRes,
+    appointmentsRes,
+    staffRes,
+    treatmentsRes,
+    coursesRes,
+    followUpsRes,
+  ] = await Promise.all([
     supabase
       .from("conversations")
       .select("id, status, updated_at, created_at")
@@ -106,17 +153,76 @@ export default async function ClientDetailPage({
     supabase
       .from("appointments")
       .select(
-        "id, status, scheduled_at, duration_min, treatment:treatments(name_en, name_he, name_ar)",
+        "id, status, scheduled_at, duration_min, treatment:treatments(name_en, name_he, name_ar, prep_instructions)",
       )
       .eq("client_id", id)
       .order("scheduled_at", { ascending: false })
       .returns<AppointmentRow[]>(),
+    supabase
+      .from("staff")
+      .select("id, full_name")
+      .eq("active", true)
+      .order("full_name", { ascending: true })
+      .returns<{ id: string; full_name: string }[]>(),
+    supabase
+      .from("treatments")
+      .select("id, name_en, name_he, name_ar")
+      .eq("active", true)
+      .order("name_en", { ascending: true })
+      .returns<TreatmentOption[]>(),
+    supabase
+      .from("treatment_courses")
+      .select(
+        "*, treatment:treatments(name_en, name_he, name_ar)",
+      )
+      .eq("client_id", id)
+      .order("created_at", { ascending: false })
+      .returns<CourseQueryRow[]>(),
+    supabase
+      .from("follow_ups")
+      .select("*")
+      .eq("client_id", id)
+      .order("done", { ascending: true })
+      .order("due_date", { ascending: true, nullsFirst: false })
+      .returns<FollowUp[]>(),
   ]);
 
   const conversations = conversationsRes.data ?? [];
   const appointments = appointmentsRes.data ?? [];
+  const staffList = staffRes.data ?? [];
+  const activeTreatments = treatmentsRes.data ?? [];
+  const courses = (coursesRes.data ?? []).map((c) => ({
+    ...c,
+    treatmentName: c.treatment?.[`name_${locale}`] ?? tc("none"),
+  }));
+  const followUps = followUpsRes.data ?? [];
+  const intakeEntries =
+    client.intake && typeof client.intake === "object" && !Array.isArray(client.intake)
+      ? Object.entries(client.intake as Record<string, unknown>)
+      : [];
   const notes = client.notes?.split("\n").filter(Boolean) ?? [];
   const displayName = client.name ?? tcl("title");
+
+  // Per-client "handling" summary, derived from the appointment history.
+  const nowMs = Date.now();
+  const upcomingAppts = appointments
+    .filter(
+      (a) =>
+        a.status !== "cancelled" &&
+        new Date(a.scheduled_at).getTime() >= nowMs,
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime(),
+    );
+  const nextAppt = upcomingAppts[0] ?? null;
+  const visitsCompleted = appointments.filter(
+    (a) =>
+      a.status === "completed" ||
+      (a.status !== "cancelled" &&
+        new Date(a.scheduled_at).getTime() < nowMs),
+  ).length;
+  const nextPrep = nextAppt?.treatment?.prep_instructions ?? null;
 
   return (
     <div className="space-y-6">
@@ -145,16 +251,19 @@ export default async function ClientDetailPage({
       <Tabs defaultValue="profile">
         <TabsList>
           <TabsTrigger value="profile">{t("profile")}</TabsTrigger>
-          <TabsTrigger value="conversations">{t("conversations")}</TabsTrigger>
+          <TabsTrigger value="handling">{th("title")}</TabsTrigger>
           <TabsTrigger value="appointments">{t("appointments")}</TabsTrigger>
+          <TabsTrigger value="conversations">{t("conversations")}</TabsTrigger>
         </TabsList>
 
         {/* Profile */}
         <TabsContent value="profile" className="space-y-4">
           <Card>
             <CardContent className="flex items-start gap-4 pt-6">
-              <Avatar size="lg">
-                <AvatarFallback>{initials(displayName)}</AvatarFallback>
+              <Avatar size="lg" className="size-14">
+                <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 text-base font-semibold text-foreground">
+                  {initials(displayName)}
+                </AvatarFallback>
               </Avatar>
               <dl className="grid flex-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                 <Field icon={Phone} label={t("phone")} value={client.phone} ltr />
@@ -200,6 +309,47 @@ export default async function ClientDetailPage({
           </Card>
         </TabsContent>
 
+        {/* Handling */}
+        <TabsContent value="handling" className="space-y-4">
+          <ClientHandling
+            clientId={client.id}
+            assignedTo={client.assigned_to}
+            pipelineStage={client.pipeline_stage}
+            staff={staffList}
+            treatments={activeTreatments}
+            courses={courses}
+            followUps={followUps}
+          />
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{th("intake")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                {client.consent_signed_at
+                  ? th("consentSigned", {
+                      date: formatDate(client.consent_signed_at, locale),
+                    })
+                  : th("consentNone")}
+              </p>
+              {intakeEntries.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{th("noIntake")}</p>
+              ) : (
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  {intakeEntries.map(([k, v]) => (
+                    <div key={k} className="space-y-0.5">
+                      <dt className="text-xs text-muted-foreground capitalize">
+                        {k.replace(/_/g, " ")}
+                      </dt>
+                      <dd className="text-sm">{String(v)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         {/* Conversations */}
         <TabsContent value="conversations">
           <Card>
@@ -236,7 +386,56 @@ export default async function ClientDetailPage({
         </TabsContent>
 
         {/* Appointments */}
-        <TabsContent value="appointments">
+        <TabsContent value="appointments" className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <SummaryTile
+              icon={CheckCircle2}
+              label={t("visitsCompleted")}
+              value={String(visitsCompleted)}
+            />
+            <SummaryTile
+              icon={CalendarClock}
+              label={t("upcoming")}
+              value={String(upcomingAppts.length)}
+            />
+            <SummaryTile
+              icon={CalendarDays}
+              label={t("nextAppointment")}
+              value={
+                nextAppt
+                  ? formatDateTime(nextAppt.scheduled_at, locale)
+                  : t("noUpcoming")
+              }
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Sparkles className="size-4 text-brand" />
+                  {t("preCare")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  {nextPrep ?? t("preCareNone")}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <HeartPulse className="size-4 text-brand-2" />
+                  {t("postCare")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">{t("postCareBody")}</p>
+              </CardContent>
+            </Card>
+          </div>
+
           <Card>
             <CardContent className="pt-6">
               {appointments.length === 0 ? (

@@ -31,7 +31,8 @@
     "noResults": "לא נמצאו תוצאות",
     "minutes": "דק׳",
     "copy": "העתקה",
-    "new": "חדש"
+    "new": "חדש",
+    "viewAll": "הצגת הכול"
   },
   "nav": {
     "dashboard": "לוח בקרה",
@@ -41,7 +42,10 @@
     "treatments": "טיפולים",
     "staff": "צוות",
     "settings": "הגדרות",
-    "menu": "תפריט"
+    "menu": "תפריט",
+    "sectionWorkspace": "סביבת עבודה",
+    "sectionCatalog": "קטלוג",
+    "sectionAdmin": "ניהול"
   },
   "auth": {
     "title": "כניסה",
@@ -68,7 +72,15 @@
     "viewAppointments": "צפייה בתורים",
     "viewClients": "צפייה בלקוחות",
     "recentHandoffs": "העברות אחרונות",
-    "noHandoffs": "אין העברות ממתינות — הבוט מטפל בכול."
+    "noHandoffs": "אין העברות ממתינות — הבוט מטפל בכול.",
+    "totalClients": "סך הלקוחות",
+    "totalClientsHint": "כל מי שבמערכת",
+    "upcomingAppointments": "הקרובים (7 ימים)",
+    "upcomingAppointmentsHint": "מתוזמנים בשבוע הקרוב",
+    "activeTreatments": "טיפולים פעילים",
+    "activeTreatmentsHint": "זמינים להזמנה",
+    "todaysSchedule": "לוח הזמנים של היום",
+    "noScheduleToday": "אין תורים מתוזמנים להיום."
   },
   "clients": {
     "title": "לקוחות",
@@ -81,8 +93,11 @@
     "columnStatus": "סטטוס",
     "columnLastContact": "קשר אחרון",
     "neverContacted": "אף פעם",
-    "empty": "אין עדיין לקוחות. הם יופיעו כאן ברגע שהבוט או הצוות יוסיפו אותם.",
-    "emptySearch": "אין לקוחות שתואמים את החיפוש.",
+    "empty": "אין עדיין לקוחות",
+    "emptyDescription": "לקוחות חדשים נוספים אוטומטית מ-WhatsApp, או שתוכלו להוסיף ידנית.",
+    "emptySearch": "אין תוצאות",
+    "emptySearchDescription": "נסו שם או מספר טלפון אחר.",
+    "countLabel": "{count} מוצגים",
     "status": {
       "new": "חדש",
       "active": "פעיל",
@@ -114,7 +129,58 @@
     "profileSaved": "הפרופיל עודכן.",
     "noteAdded": "ההערה נוספה.",
     "openConversation": "פתיחה",
-    "lastMessage": "הודעה אחרונה {date}"
+    "lastMessage": "הודעה אחרונה {date}",
+    "visitsCompleted": "ביקורים שהושלמו",
+    "upcoming": "קרובים",
+    "nextAppointment": "התור הבא",
+    "noUpcoming": "אין תור מתוזמן",
+    "preCare": "לפני התור הבא",
+    "preCareNone": "אין עדיין תור קרוב. הוראות ההכנה יופיעו כאן לאחר קביעת תור.",
+    "postCare": "טיפול לאחר",
+    "postCareBody": "מרחו SPF 50+ על האזור המטופל למשך כ-4 שבועות. הימנעו מסאונה, ממקלחות חמות ומפעילות מאומצת למשך 24–48 שעות. אדמומיות קלה לזמן קצר היא נורמלית."
+  },
+  "handling": {
+    "title": "ניהול",
+    "ownership": "אחריות",
+    "owner": "אחראי/ת",
+    "unassigned": "לא משויך",
+    "pipeline": "שלב",
+    "stage": {
+      "lead": "ליד",
+      "consult": "ייעוץ",
+      "active": "פעיל",
+      "maintenance": "תחזוקה",
+      "dormant": "רדום"
+    },
+    "courses": "סדרות טיפול",
+    "addCourse": "הוספת סדרה",
+    "noCourses": "אין עדיין סדרות טיפול. הוסיפו כדי לעקוב אחר הפגישות.",
+    "selectTreatment": "טיפול",
+    "sessions": "פגישות",
+    "everyWeeks": "כל (שב׳)",
+    "sessionsOf": "{done} מתוך {total}",
+    "logSession": "תיעוד פגישה",
+    "undoSession": "ביטול פגישה",
+    "courseStatus": {
+      "active": "פעילה",
+      "completed": "הושלמה",
+      "paused": "מושהית",
+      "cancelled": "בוטלה"
+    },
+    "followUps": "מעקבים",
+    "addFollowUp": "הוספה",
+    "followUpTitle": "משימה",
+    "followUpPlaceholder": "למשל: להתקשר לקביעת תור בעוד 6 שבועות",
+    "dueDate": "תאריך יעד",
+    "noFollowUps": "אין מעקבים. הוסיפו תזכורת כדי שכלום לא ייפול.",
+    "due": "עד {date}",
+    "markDone": "סימון כבוצע",
+    "reopen": "פתיחה מחדש",
+    "intake": "שאלון וקבלת הסכמה",
+    "noIntake": "טרם נאסף שאלון. הבוט ישמור כאן את תשובות הסינון.",
+    "consentSigned": "הסכמה בתיק ({date})",
+    "consentNone": "אין הסכמה בתיק",
+    "saved": "נשמר."
   },
   "conversation": {
     "title": "שיחה",
@@ -170,6 +236,9 @@
     "clinician": "מטפל/ת",
     "treatment": "טיפול",
     "time": "שעה",
+    "duration": "משך",
+    "phone": "טלפון",
+    "legend": "מקרא סטטוס",
     "notes": "הערות",
     "confirm": "אישור",
     "cancel": "ביטול תור",
@@ -199,6 +268,17 @@
     "deleteTreatment": "מחיקת טיפול",
     "deleteConfirm": "למחוק את ״{name}״? לא ניתן לבטל פעולה זו.",
     "empty": "טרם הוגדרו טיפולים.",
+    "emptySearch": "אין טיפולים שתואמים את החיפוש.",
+    "searchPlaceholder": "חיפוש טיפולים…",
+    "inactive": "לא פעיל",
+    "category": {
+      "hairRemoval": "הסרת שיער",
+      "vascular": "כלי דם",
+      "nail": "טיפול בציפורניים",
+      "skin": "נגעי עור",
+      "pigmentation": "פיגמנטציה",
+      "other": "אסתטי"
+    },
     "readOnlyNotice": "יש לכם הרשאת צפייה בלבד לטיפולים.",
     "columnName": "שם",
     "columnDuration": "משך",

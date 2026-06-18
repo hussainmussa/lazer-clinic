@@ -50,6 +50,50 @@ export async function sendWhatsAppMessage(
   return { ok: true };
 }
 
+/**
+ * Sends an approved WhatsApp **template** (Content API) by SID, with optional
+ * `{{1}}`, `{{2}}` … variables. Templates are the ONLY way to message a customer
+ * outside the 24-hour service window (e.g. a rebook nudge weeks later), so
+ * proactive/automated outreach must use this rather than sendWhatsAppMessage.
+ */
+export async function sendWhatsAppTemplate(
+  toPhone: string,
+  contentSid: string,
+  variables?: Record<string, string>,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!whatsappConfigured() || !contentSid) {
+    console.log(
+      `[whatsapp] template not configured — would send ${contentSid} to ${toPhone}`,
+    );
+    return { ok: false, error: "not_configured" };
+  }
+
+  const to = toPhone.startsWith("whatsapp:") ? toPhone : `whatsapp:${toPhone}`;
+  const params = new URLSearchParams({ From: FROM!, To: to, ContentSid: contentSid });
+  if (variables) params.set("ContentVariables", JSON.stringify(variables));
+
+  const res = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/Messages.json`,
+    {
+      method: "POST",
+      headers: {
+        Authorization:
+          "Basic " +
+          Buffer.from(`${ACCOUNT_SID}:${AUTH_TOKEN}`).toString("base64"),
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params,
+    },
+  );
+
+  if (!res.ok) {
+    const text = await res.text();
+    console.error("[whatsapp] template send failed:", res.status, text);
+    return { ok: false, error: `twilio_${res.status}` };
+  }
+  return { ok: true };
+}
+
 /** True when we can send the interactive (quick-reply) language menu. */
 export function interactiveMenuConfigured(): boolean {
   return whatsappConfigured() && Boolean(process.env.WHATSAPP_LANG_CONTENT_SID);
