@@ -4,6 +4,13 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
+import {
+  CalendarClock,
+  Clock,
+  Sparkles,
+  StickyNote,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,10 +19,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { appointmentStatusStyle } from "@/lib/status-styles";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AppointmentStatus, Locale } from "@/types/database";
 import type { AppointmentRow } from "./page";
@@ -37,6 +45,7 @@ export function AppointmentDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("appointments");
+  const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -52,6 +61,7 @@ export function AppointmentDialog({
 
   const { status } = appointment;
   const isClosed = status === "cancelled" || status === "completed";
+  const clientName = appointment.clients?.name ?? "—";
 
   function runStatus(next: AppointmentStatus) {
     startTransition(async () => {
@@ -84,26 +94,50 @@ export function AppointmentDialog({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {t("details")}
-            <Badge className={cn(appointmentStatusStyle[status])}>
-              {t(`status.${status}`)}
-            </Badge>
-          </DialogTitle>
+          <DialogTitle>{t("details")}</DialogTitle>
         </DialogHeader>
 
+        {/* Client identity header */}
+        <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3">
+          <Avatar size="lg">
+            <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
+              {appointment.clients?.name ? initials(clientName) : "?"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{clientName}</p>
+            {appointment.clients?.phone ? (
+              <p
+                dir="ltr"
+                className="truncate text-start text-xs text-muted-foreground"
+              >
+                {appointment.clients.phone}
+              </p>
+            ) : null}
+          </div>
+          <Badge className={cn("shrink-0", appointmentStatusStyle[status])}>
+            {t(`status.${status}`)}
+          </Badge>
+        </div>
+
         <dl className="grid gap-3 text-sm">
-          <Row label={t("client")} value={appointment.clients?.name ?? "—"} />
           <Row
+            icon={CalendarClock}
             label={t("time")}
             value={formatDateTime(appointment.scheduled_at, locale)}
           />
           <Row
+            icon={Clock}
+            label={t("duration")}
+            value={`${appointment.duration_min} ${tc("minutes")}`}
+          />
+          <Row
+            icon={Sparkles}
             label={t("treatment")}
             value={appointment.treatment?.[`name_${locale}`] ?? "—"}
           />
           {appointment.notes ? (
-            <Row label={t("notes")} value={appointment.notes} />
+            <Row icon={StickyNote} label={t("notes")} value={appointment.notes} />
           ) : null}
         </dl>
 
@@ -160,10 +194,21 @@ export function AppointmentDialog({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
   return (
     <div className="flex items-start justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt className="flex items-center gap-1.5 text-muted-foreground">
+        <Icon className="size-4 shrink-0" />
+        {label}
+      </dt>
       <dd className="text-end font-medium">{value}</dd>
     </div>
   );

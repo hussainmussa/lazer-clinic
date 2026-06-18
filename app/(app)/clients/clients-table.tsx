@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Select,
   SelectContent,
@@ -24,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { clientStatusStyle } from "@/lib/status-styles";
-import { formatDate } from "@/lib/format";
+import { formatDate, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ClientStatus, Locale } from "@/types/database";
 import type { ClientListRow } from "./page";
@@ -119,13 +120,21 @@ export function ClientsTable({ clients }: { clients: ClientListRow[] }) {
       </div>
 
       {clients.length === 0 ? (
-        <EmptyState icon={Users} title={t("empty")} />
+        <EmptyState
+          icon={Users}
+          title={t("empty")}
+          description={t("emptyDescription")}
+        />
       ) : rows.length === 0 ? (
-        <EmptyState icon={Search} title={t("emptySearch")} />
+        <EmptyState
+          icon={Search}
+          title={t("emptySearch")}
+          description={t("emptySearchDescription")}
+        />
       ) : (
-        <div className="rounded-xl border">
-          <Table>
-            <TableHeader>
+        <div className="overflow-hidden rounded-xl border">
+          <Table containerClassName="max-h-[calc(100svh-17rem)]">
+            <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
               <TableRow className="hover:bg-transparent">
                 <TableHead>
                   <SortButton
@@ -137,12 +146,13 @@ export function ClientsTable({ clients }: { clients: ClientListRow[] }) {
                 </TableHead>
                 <TableHead>{t("columnPhone")}</TableHead>
                 <TableHead>{t("columnStatus")}</TableHead>
-                <TableHead>
+                <TableHead className="text-end">
                   <SortButton
                     label={t("columnLastContact")}
                     state={sort}
                     sortKey="last_contact_at"
                     onClick={() => toggleSort("last_contact_at")}
+                    align="end"
                   />
                 </TableHead>
               </TableRow>
@@ -155,13 +165,20 @@ export function ClientsTable({ clients }: { clients: ClientListRow[] }) {
                   onClick={() => router.push(`/clients/${c.id}`)}
                 >
                   <TableCell className="font-medium">
-                    <Link
-                      href={`/clients/${c.id}`}
-                      className="hover:underline"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {c.name ?? "—"}
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <Avatar size="sm">
+                        <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
+                          {c.name ? initials(c.name) : "?"}
+                        </AvatarFallback>
+                      </Avatar>
+                      <Link
+                        href={`/clients/${c.id}`}
+                        className="hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {c.name ?? "—"}
+                      </Link>
+                    </div>
                   </TableCell>
                   <TableCell dir="ltr" className="text-muted-foreground">
                     {c.phone}
@@ -171,7 +188,7 @@ export function ClientsTable({ clients }: { clients: ClientListRow[] }) {
                       {t(`status.${c.status}`)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground tabular-nums">
+                  <TableCell className="text-end tabular-nums text-muted-foreground">
                     {c.last_contact_at
                       ? formatDate(c.last_contact_at, locale)
                       : t("neverContacted")}
@@ -182,6 +199,12 @@ export function ClientsTable({ clients }: { clients: ClientListRow[] }) {
           </Table>
         </div>
       )}
+
+      {rows.length > 0 ? (
+        <p className="px-1 text-xs text-muted-foreground">
+          {t("countLabel", { count: rows.length })}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -191,11 +214,13 @@ function SortButton({
   state,
   sortKey,
   onClick,
+  align = "start",
 }: {
   label: string;
   state: SortState;
   sortKey: SortKey;
   onClick: () => void;
+  align?: "start" | "end";
 }) {
   const active = state.key === sortKey;
   const Icon = !active ? ChevronsUpDown : state.dir === "asc" ? ArrowUp : ArrowDown;
@@ -204,7 +229,8 @@ function SortButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "-ms-1 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:text-foreground",
+        "inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:text-foreground",
+        align === "end" ? "-me-1 flex-row-reverse" : "-ms-1",
         active ? "text-foreground" : "text-muted-foreground",
       )}
     >

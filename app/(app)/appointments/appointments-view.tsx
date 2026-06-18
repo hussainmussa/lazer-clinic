@@ -25,9 +25,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/shared/empty-state";
-import { appointmentStatusStyle } from "@/lib/status-styles";
-import { formatDateTime } from "@/lib/format";
+import {
+  appointmentStatusHex,
+  appointmentStatusStyle,
+} from "@/lib/status-styles";
+import { formatDateTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AppointmentStatus, Locale } from "@/types/database";
 import type { AppointmentRow } from "./page";
@@ -100,11 +104,17 @@ export function AppointmentsView({
         </Select>
       </div>
 
-      <TabsContent value="calendar">
+      <TabsContent value="calendar" className="space-y-3">
         {appointments.length === 0 ? (
           <EmptyState icon={CalendarDays} title={t("empty")} />
         ) : (
-          <AppointmentCalendar appointments={filtered} onSelect={setSelected} />
+          <>
+            <StatusLegend
+              label={t("legend")}
+              labelFor={(s) => t(`status.${s}`)}
+            />
+            <AppointmentCalendar appointments={filtered} onSelect={setSelected} />
+          </>
         )}
       </TabsContent>
 
@@ -112,9 +122,9 @@ export function AppointmentsView({
         {filtered.length === 0 ? (
           <EmptyState icon={List} title={t("emptyList")} />
         ) : (
-          <div className="rounded-xl border">
-            <Table>
-              <TableHeader>
+          <div className="overflow-hidden rounded-xl border">
+            <Table containerClassName="max-h-[calc(100svh-19rem)]">
+              <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t("columnClient")}</TableHead>
                   <TableHead>{t("columnTime")}</TableHead>
@@ -130,9 +140,16 @@ export function AppointmentsView({
                     onClick={() => setSelected(a)}
                   >
                     <TableCell className="font-medium">
-                      {a.clients?.name ?? "—"}
+                      <div className="flex items-center gap-3">
+                        <Avatar size="sm">
+                          <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
+                            {a.clients?.name ? initials(a.clients.name) : "?"}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span>{a.clients?.name ?? "—"}</span>
+                      </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
+                    <TableCell className="tabular-nums text-muted-foreground">
                       {formatDateTime(a.scheduled_at, locale)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
@@ -158,5 +175,29 @@ export function AppointmentsView({
         }}
       />
     </Tabs>
+  );
+}
+
+function StatusLegend({
+  label,
+  labelFor,
+}: {
+  label: string;
+  labelFor: (s: AppointmentStatus) => string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-muted-foreground">
+      <span className="font-medium">{label}:</span>
+      {STATUSES.map((s) => (
+        <span key={s} className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="size-2.5 rounded-full"
+            style={{ backgroundColor: appointmentStatusHex[s] }}
+          />
+          {labelFor(s)}
+        </span>
+      ))}
+    </div>
   );
 }
