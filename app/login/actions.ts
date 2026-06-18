@@ -19,8 +19,21 @@ export async function loginAction(
   _prev: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  let email = String(formData.get("email") ?? "").trim();
+  let password = String(formData.get("password") ?? "");
+
+  // Dev-only shortcut: typing "1" / "1" signs in as the seeded dev user
+  // (defaults to dev@local.test). Dead in production — NODE_ENV is "production"
+  // there. Requires the dev user to exist: `node scripts/seed-admin.mjs
+  // dev@local.test devpass1` (override via DEV_LOGIN_EMAIL/DEV_LOGIN_PASSWORD).
+  if (
+    process.env.NODE_ENV === "development" &&
+    email === "1" &&
+    password === "1"
+  ) {
+    email = process.env.DEV_LOGIN_EMAIL ?? "dev@local.test";
+    password = process.env.DEV_LOGIN_PASSWORD ?? "devpass1";
+  }
 
   if (!email || !password) return { error: "invalid" };
 
