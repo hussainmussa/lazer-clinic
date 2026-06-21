@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
-import { useLocale } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Calendar,
   dateFnsLocalizer,
   Views,
   type Event,
+  type View,
 } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay } from "date-fns";
 import { enUS, he, ar } from "date-fns/locale";
@@ -28,13 +29,15 @@ interface CalEvent extends Event {
   treatmentLabel: string;
 }
 
-/** Compact event body — client name on top, treatment underneath. */
+/** Event body — customer name on top, treatment underneath. */
 function EventBlock({ event }: { event: CalEvent }) {
   return (
-    <div className="flex flex-col overflow-hidden leading-tight">
-      <span className="truncate font-medium">{event.title as string}</span>
+    <div className="flex h-full flex-col justify-center overflow-hidden px-0.5 leading-tight">
+      <span className="truncate text-[0.78rem] font-semibold">
+        {event.title as string}
+      </span>
       {event.treatmentLabel ? (
-        <span className="truncate text-[0.7rem] opacity-90">
+        <span className="truncate text-[0.68rem] opacity-90">
           {event.treatmentLabel}
         </span>
       ) : null}
@@ -50,6 +53,50 @@ export function AppointmentCalendar({
   onSelect: (appointment: AppointmentRow) => void;
 }) {
   const locale = useLocale() as Locale;
+  const tc = useTranslations("appointments.calendar");
+
+  // Week view is unusable on a phone — open on Day there and offer only
+  // Day/Month (drop the cramped Week button). Controlled so the toolbar still
+  // switches views.
+  const [view, setView] = useState<View>(Views.WEEK);
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    setIsMobile(mobile);
+    if (mobile) setView(Views.DAY);
+  }, []);
+  const views = useMemo<View[]>(
+    () =>
+      isMobile
+        ? [Views.DAY, Views.MONTH]
+        : [Views.MONTH, Views.WEEK, Views.DAY],
+    [isMobile],
+  );
+
+  // Localize react-big-calendar's built-in toolbar / labels.
+  const messages = useMemo(
+    () => ({
+      previous: tc("previous"),
+      next: tc("next"),
+      today: tc("today"),
+      month: tc("month"),
+      week: tc("week"),
+      day: tc("day"),
+      agenda: tc("agenda"),
+      showMore: (count: number) => tc("more", { count }),
+    }),
+    [tc],
+  );
+
+  // Limit the day/week grid to clinic-ish hours so it isn't a wall of empty
+  // night-time rows (only the time-of-day is used, not the date).
+  const { min, max } = useMemo(() => {
+    const min = new Date();
+    min.setHours(8, 0, 0, 0);
+    const max = new Date();
+    max.setHours(20, 0, 0, 0);
+    return { min, max };
+  }, []);
 
   const events = useMemo<CalEvent[]>(
     () =>
@@ -68,17 +115,21 @@ export function AppointmentCalendar({
   );
 
   return (
-    <div className="h-[72vh] rounded-xl border bg-card p-2 text-sm [&_.rbc-event]:rounded-md [&_.rbc-event]:border-0 [&_.rbc-event]:px-1.5 [&_.rbc-event]:py-0.5 [&_.rbc-event]:shadow-sm [&_.rbc-toolbar_button]:cursor-pointer">
+    <div className="h-[72vh] rounded-xl border bg-card p-2 text-sm sm:p-3">
       <Calendar<CalEvent>
         localizer={localizer}
         culture={locale}
         rtl={locale !== "en"}
         events={events}
         components={{ event: EventBlock }}
+        messages={messages}
         startAccessor="start"
         endAccessor="end"
-        defaultView={Views.WEEK}
-        views={[Views.MONTH, Views.WEEK, Views.DAY]}
+        view={view}
+        onView={setView}
+        views={views}
+        min={min}
+        max={max}
         popup
         onSelectEvent={(event) => onSelect(event.resource)}
         eventPropGetter={(event) => {

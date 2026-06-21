@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   CalendarClock,
   Clock,
+  Loader2,
   Sparkles,
   StickyNote,
   type LucideIcon,
@@ -28,6 +29,11 @@ import { cn } from "@/lib/utils";
 import type { AppointmentStatus, Locale } from "@/types/database";
 import type { AppointmentRow } from "./page";
 import { rescheduleAppointment, updateAppointmentStatus } from "./actions";
+import { translateNote } from "@/app/actions/translate";
+
+// Cache translated notes across opens so we don't re-hit the API. Keyed by
+// `${appointmentId}:${locale}`; lives for the page session.
+const noteTranslationCache = new Map<string, string>();
 
 function toLocalInput(iso: string): string {
   const d = new Date(iso);
@@ -50,10 +56,48 @@ export function AppointmentDialog({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [when, setWhen] = useState("");
+  const [noteText, setNoteText] = useState("");
+  const [noteLoading, setNoteLoading] = useState(false);
 
   useEffect(() => {
     if (appointment) setWhen(toLocalInput(appointment.scheduled_at));
   }, [appointment]);
+
+  // Show the bot-written intake notes in the staff member's language. English UI
+  // shows the original; HE/AR auto-translate (cached per appointment+locale).
+  useEffect(() => {
+    const notes = appointment?.notes;
+    if (!notes) {
+      setNoteText("");
+      return;
+    }
+    if (locale === "en") {
+      setNoteText(notes);
+      return;
+    }
+    const cacheKey = `${appointment!.id}:${locale}`;
+    const cached = noteTranslationCache.get(cacheKey);
+    if (cached !== undefined) {
+      setNoteText(cached);
+      return;
+    }
+    let cancelled = false;
+    setNoteLoading(true);
+    translateNote(notes, locale)
+      .then((out) => {
+        noteTranslationCache.set(cacheKey, out);
+        if (!cancelled) setNoteText(out);
+      })
+      .catch(() => {
+        if (!cancelled) setNoteText(notes);
+      })
+      .finally(() => {
+        if (!cancelled) setNoteLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appointment, locale]);
 
   if (!appointment) {
     return <Dialog open={false} onOpenChange={onOpenChange} />;
@@ -137,7 +181,26 @@ export function AppointmentDialog({
             value={appointment.treatment?.[`name_${locale}`] ?? "—"}
           />
           {appointment.notes ? (
-            <Row icon={StickyNote} label={t("notes")} value={appointment.notes} />
+            <div className="flex items-start justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <StickyNote className="size-4 shrink-0" />
+                {t("notes")}
+              </dt>
+              <dd className="min-w-0 text-end font-medium">
+                {noteLoading ? (
+                  <Loader2 className="ms-auto size-4 animate-spin text-muted-foreground" />
+                ) : (
+                  <>
+                    <span className="whitespace-pre-wrap">{noteText}</span>
+                    {locale !== "en" ? (
+                      <span className="mt-0.5 block text-[0.7rem] font-normal text-muted-foreground/70">
+                        {t("autoTranslated")}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </dd>
+            </div>
           ) : null}
         </dl>
 

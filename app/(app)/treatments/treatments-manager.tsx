@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { treatmentField } from "@/lib/treatments";
 import { Banknote, Clock, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -140,6 +141,7 @@ export function TreatmentsManager({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((tr) => {
             const category = deriveCategory(tr);
+            const description = treatmentField(tr, "description", locale);
             return (
               <Card
                 key={tr.id}
@@ -184,9 +186,9 @@ export function TreatmentsManager({
                       </span>
                     ) : null}
                   </div>
-                  {tr.description ? (
+                  {description ? (
                     <p className="line-clamp-2 text-sm text-muted-foreground">
-                      {tr.description}
+                      {description}
                     </p>
                   ) : null}
                 </CardContent>

@@ -227,6 +227,16 @@
     "subtitle": "جدول العيادة",
     "calendarView": "التقويم",
     "listView": "قائمة",
+    "calendar": {
+      "previous": "السابق",
+      "next": "التالي",
+      "today": "اليوم",
+      "month": "شهر",
+      "week": "أسبوع",
+      "day": "يوم",
+      "agenda": "جدول",
+      "more": "+{count} أخرى"
+    },
     "filterClinician": "المعالِج",
     "filterStatus": "الحالة",
     "allClinicians": "كل المعالِجين",
@@ -240,6 +250,7 @@
     "phone": "الهاتف",
     "legend": "دليل الحالة",
     "notes": "ملاحظات",
+    "autoTranslated": "تُرجم تلقائيًا",
     "confirm": "تأكيد",
     "cancel": "إلغاء الموعد",
     "markComplete": "وضع علامة مكتمل",
@@ -300,6 +311,7 @@
     "prepInstructions": "تعليمات التحضير",
     "active": "نشط",
     "activeHint": "العلاجات غير النشطة مخفية عن الحجز.",
+    "autoTranslateHint": "اكتب كل حقل بأي لغة تناسبك — وتُملأ اللغات الأخرى تلقائيًا عند الحفظ.",
     "saved": "تم حفظ العلاج.",
     "deleted": "تم حذف العلاج."
   },

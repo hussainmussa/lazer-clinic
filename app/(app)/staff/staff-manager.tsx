@@ -48,7 +48,45 @@ export function StaffManager({
       {staff.length === 0 ? (
         <EmptyState icon={ShieldCheck} title={t("empty")} />
       ) : (
-        <div className="rounded-xl border">
+        <>
+          {/* Mobile: cards */}
+          <ul className="space-y-2 md:hidden">
+            {staff.map((s) => (
+              <li key={s.id} className="rounded-xl border bg-card p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{s.full_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {t(`role_${s.role}`)} · {tl(s.preferred_language)}
+                    </p>
+                  </div>
+                  <Badge
+                    className={cn(
+                      "shrink-0",
+                      s.active
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {s.active ? t("active") : t("inactive")}
+                  </Badge>
+                </div>
+                <div className="mt-2 flex justify-end gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
+                    {tc("edit")}
+                  </Button>
+                  <ActiveButton
+                    id={s.id}
+                    active={s.active}
+                    isSelf={s.id === currentStaffId}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop: table */}
+          <div className="hidden rounded-xl border md:block">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -98,7 +136,8 @@ export function StaffManager({
               ))}
             </TableBody>
           </Table>
-        </div>
+          </div>
+        </>
       )}
 
       <InviteStaffDialog

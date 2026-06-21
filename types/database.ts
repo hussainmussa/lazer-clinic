@@ -218,6 +218,16 @@ export interface Database {
           ideal_for: string;
           contraindications: string;
           prep_instructions: string | null;
+          /** Per-language overrides (phase 5). Empty → fall back to the base
+           * (English) column above. See lib/treatments.ts `treatmentField`. */
+          description_he: string | null;
+          description_ar: string | null;
+          ideal_for_he: string | null;
+          ideal_for_ar: string | null;
+          contraindications_he: string | null;
+          contraindications_ar: string | null;
+          prep_instructions_he: string | null;
+          prep_instructions_ar: string | null;
           active: boolean;
           created_at: string;
           updated_at: string;
@@ -234,6 +244,14 @@ export interface Database {
           ideal_for: string;
           contraindications: string;
           prep_instructions?: string | null;
+          description_he?: string | null;
+          description_ar?: string | null;
+          ideal_for_he?: string | null;
+          ideal_for_ar?: string | null;
+          contraindications_he?: string | null;
+          contraindications_ar?: string | null;
+          prep_instructions_he?: string | null;
+          prep_instructions_ar?: string | null;
           active?: boolean;
           created_at?: string;
           updated_at?: string;

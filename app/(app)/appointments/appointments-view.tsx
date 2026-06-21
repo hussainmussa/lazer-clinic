@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CalendarDays, List } from "lucide-react";
 import {
@@ -57,6 +57,14 @@ export function AppointmentsView({
 
   const [status, setStatus] = useState<AppointmentStatus | "all">("all");
   const [selected, setSelected] = useState<AppointmentRow | null>(null);
+  const [view, setView] = useState("calendar");
+
+  // The calendar grid is unusable on a phone — default to the list view there.
+  // (Runs after mount to avoid an SSR/hydration mismatch; the user can still
+  // switch back to the calendar.)
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) setView("list");
+  }, []);
 
   const statusItems = useMemo<Record<string, string>>(() => {
     const base: Record<string, string> = { all: tc("all") };
@@ -70,7 +78,7 @@ export function AppointmentsView({
   }, [appointments, status]);
 
   return (
-    <Tabs defaultValue="calendar" className="gap-4">
+    <Tabs value={view} onValueChange={(v) => v && setView(v)} className="gap-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <TabsList>
           <TabsTrigger value="calendar">
@@ -122,7 +130,46 @@ export function AppointmentsView({
         {filtered.length === 0 ? (
           <EmptyState icon={List} title={t("emptyList")} />
         ) : (
-          <div className="overflow-hidden rounded-xl border">
+          <>
+            {/* Mobile: tappable cards */}
+            <ul className="space-y-2 md:hidden">
+              {filtered.map((a) => (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(a)}
+                    className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start transition-colors active:bg-muted/50"
+                  >
+                    <Avatar size="sm">
+                      <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
+                        {a.clients?.name ? initials(a.clients.name) : "?"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">
+                          {a.clients?.name ?? "—"}
+                        </span>
+                        <Badge className={cn("shrink-0", appointmentStatusStyle[a.status])}>
+                          {t(`status.${a.status}`)}
+                        </Badge>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="truncate">
+                          {a.treatment?.[`name_${locale}`] ?? "—"}
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {formatDateTime(a.scheduled_at, locale)}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {/* Desktop: table */}
+            <div className="hidden overflow-hidden rounded-xl border md:block">
             <Table containerClassName="max-h-[calc(100svh-19rem)]">
               <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
                 <TableRow className="hover:bg-transparent">
@@ -164,7 +211,8 @@ export function AppointmentsView({
                 ))}
               </TableBody>
             </Table>
-          </div>
+            </div>
+          </>
         )}
       </TabsContent>
 

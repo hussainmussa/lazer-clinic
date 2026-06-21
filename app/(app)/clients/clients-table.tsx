@@ -132,7 +132,46 @@ export function ClientsTable({ clients }: { clients: ClientListRow[] }) {
           description={t("emptySearchDescription")}
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border">
+        <>
+          {/* Mobile: tappable cards (the table is too cramped on phones) */}
+          <ul className="space-y-2 md:hidden">
+            {rows.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/clients/${c.id}`)}
+                  className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start transition-colors active:bg-muted/50"
+                >
+                  <Avatar size="sm">
+                    <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
+                      {c.name ? initials(c.name) : "?"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium">{c.name ?? "—"}</span>
+                      <Badge className={cn("shrink-0", clientStatusStyle[c.status])}>
+                        {t(`status.${c.status}`)}
+                      </Badge>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span dir="ltr" className="truncate">
+                        {c.phone}
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {c.last_contact_at
+                          ? formatDate(c.last_contact_at, locale)
+                          : t("neverContacted")}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop: table */}
+          <div className="hidden overflow-hidden rounded-xl border md:block">
           <Table containerClassName="max-h-[calc(100svh-17rem)]">
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
               <TableRow className="hover:bg-transparent">
@@ -197,7 +236,8 @@ export function ClientsTable({ clients }: { clients: ClientListRow[] }) {
               ))}
             </TableBody>
           </Table>
-        </div>
+          </div>
+        </>
       )}
 
       {rows.length > 0 ? (

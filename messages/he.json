@@ -227,6 +227,16 @@
     "subtitle": "לוח הזמנים של המרפאה",
     "calendarView": "יומן",
     "listView": "רשימה",
+    "calendar": {
+      "previous": "הקודם",
+      "next": "הבא",
+      "today": "היום",
+      "month": "חודש",
+      "week": "שבוע",
+      "day": "יום",
+      "agenda": "סדר יום",
+      "more": "+ עוד {count}"
+    },
     "filterClinician": "מטפל/ת",
     "filterStatus": "סטטוס",
     "allClinicians": "כל המטפלים",
@@ -240,6 +250,7 @@
     "phone": "טלפון",
     "legend": "מקרא סטטוס",
     "notes": "הערות",
+    "autoTranslated": "תורגם אוטומטית",
     "confirm": "אישור",
     "cancel": "ביטול תור",
     "markComplete": "סימון כהושלם",
@@ -300,6 +311,7 @@
     "prepInstructions": "הוראות הכנה",
     "active": "פעיל",
     "activeHint": "טיפולים לא פעילים מוסתרים מההזמנה.",
+    "autoTranslateHint": "כתבו כל שדה בכל שפה שנוחה לכם — שאר השפות יתמלאו אוטומטית בעת השמירה.",
     "saved": "הטיפול נשמר.",
     "deleted": "הטיפול נמחק."
   },

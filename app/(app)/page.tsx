@@ -163,44 +163,47 @@ export default async function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
-          <Card
+          <Link
             key={s.key}
-            className="group relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+            href={s.href}
+            className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            {/* Soft coloured glow bleeding from the corner. */}
-            <div
-              aria-hidden
-              className={cn(
-                "pointer-events-none absolute -end-8 -top-8 size-28 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-35",
-                s.iconBg,
-              )}
-            />
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardDescription className="font-medium">
-                  {s.label}
-                </CardDescription>
-                <div
-                  className={cn(
-                    "flex size-10 items-center justify-center rounded-xl text-white shadow-md",
-                    s.iconBg,
-                  )}
-                >
-                  <s.icon className="size-5" />
+            <Card className="relative h-full overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
+              {/* Soft coloured glow bleeding from the corner. */}
+              <div
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute -end-8 -top-8 size-28 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-35",
+                  s.iconBg,
+                )}
+              />
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription className="font-medium">
+                    {s.label}
+                  </CardDescription>
+                  <div
+                    className={cn(
+                      "flex size-10 items-center justify-center rounded-xl text-white shadow-md",
+                      s.iconBg,
+                    )}
+                  >
+                    <s.icon className="size-5" />
+                  </div>
                 </div>
-              </div>
-              <CardTitle className="font-heading text-4xl font-bold tabular-nums">
-                {s.value}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">{s.hint}</span>
-              <Button variant="ghost" size="sm" render={<Link href={s.href} />}>
-                {s.cta}
-                <ArrowRight className="size-4 rtl:rotate-180" />
-              </Button>
-            </CardContent>
-          </Card>
+                <CardTitle className="font-heading text-4xl font-bold tabular-nums">
+                  {s.value}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">{s.hint}</span>
+                <span className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                  {s.cta}
+                  <ArrowRight className="size-4 rtl:rotate-180" />
+                </span>
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </div>
 

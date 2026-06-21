@@ -47,3 +47,7 @@ next-env.d.ts
 
 # JetBrains IDE
 .idea/
+
+# Generated deliverables (sales deck PDFs + their AI-generated images)
+/Silky-Touch-Capabilities*.pdf
+/assets/deck/
