@@ -40,14 +40,15 @@ const CONFIG = {
     callback_method: "POST",
   },
   // Profile = the public WhatsApp business card clients see. Not verification.
+  // Values from Haia's עוסק מורשה (#205529316) + the details he sent.
   profile: {
-    name: "Silky Touch", // display name (Meta reviews this separately)
-    about: "Silky Touch by Haia Dabbah", // the "about" line under the name
-    vertical: "PROF_SERVICES", // category; PROF_SERVICES fits a clinic
-    description: "⟪short one-line description of the clinic⟫",
-    address: "⟪clinic address⟫",
-    emails: [{ email: "⟪business email⟫", label: "Email" }],
-    websites: [{ website: "⟪website or IG/FB url, optional⟫", label: "Website" }],
+    name: "Silky Touch by Haia", // display name (Meta reviews this separately)
+    about: "Silky Touch by Haia — laser & aesthetics", // the "about" line under the name
+    vertical: "BEAUTY", // Beauty / Spa / Salon — fits a laser & aesthetics clinic
+    description: "Laser & aesthetic treatments at Silky Touch by Haia, Deir al-Asad.",
+    address: "Deir al-Asad",
+    emails: [{ email: "Silkytouch.byhaia@gmail.com", label: "Email" }],
+    websites: [], // none provided; add IG/FB/website here later if wanted
     logo_url: "https://lazer-clinic.vercel.app/silky-touch-logo.png",
   },
 };
