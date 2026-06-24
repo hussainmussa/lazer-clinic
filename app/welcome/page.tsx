@@ -25,13 +25,25 @@ const body = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://silkytouchbyhaia.com"),
   title: "Silky Touch by Haia — Laser & Aesthetic Clinic",
   description:
     "Personalised laser and skincare treatments in Deir al-Asad. Book in a single WhatsApp message — our assistant helps you pick a time in seconds.",
   openGraph: {
     title: "Silky Touch by Haia — Laser & Aesthetic Clinic",
     description: "Personalised laser & skincare treatments in Deir al-Asad. Book on WhatsApp.",
+    url: "https://silkytouchbyhaia.com",
+    siteName: "Silky Touch by Haia",
     type: "website",
+    images: [
+      { url: "/og.png", width: 1200, height: 630, alt: "Silky Touch by Haia — Laser & Aesthetic Clinic" },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Silky Touch by Haia — Laser & Aesthetic Clinic",
+    description: "Personalised laser & skincare treatments in Deir al-Asad. Book on WhatsApp.",
+    images: ["/og.png"],
   },
 };
 
