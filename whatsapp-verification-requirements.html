@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: A4;
+    margin: 22mm 18mm;
+    @bottom-center {
+      content: "Silky Touch — WhatsApp Bot Onboarding  ·  page " counter(page) " of " counter(pages);
+      font-size: 8.5pt;
+      color: #9a9a9a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    color: #1f2430;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+  .header {
+    border-bottom: 3px solid #b8865b;
+    padding-bottom: 14px;
+    margin-bottom: 22px;
+  }
+  .header h1 {
+    margin: 0 0 4px;
+    font-size: 20pt;
+    color: #2a2f3a;
+    letter-spacing: 0.3px;
+  }
+  .header .sub {
+    color: #b8865b;
+    font-size: 11pt;
+    font-weight: 600;
+  }
+  .intro {
+    background: #faf6f1;
+    border: 1px solid #ecd9c6;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 22px;
+    font-size: 10pt;
+  }
+  h2 {
+    font-size: 12.5pt;
+    color: #2a2f3a;
+    margin: 22px 0 8px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #e6e6e6;
+  }
+  h2 .emoji { margin-right: 6px; }
+  .item {
+    margin: 9px 0;
+    padding-left: 30px;
+    position: relative;
+  }
+  .item .box {
+    position: absolute;
+    left: 0; top: 1px;
+    width: 16px; height: 16px;
+    border: 1.6px solid #b8865b;
+    border-radius: 3px;
+  }
+  .item .t { font-weight: 600; }
+  .item .d { color: #555c69; font-size: 9.6pt; }
+  .heb { font-weight: 700; direction: rtl; unicode-bidi: isolate; }
+  .critical {
+    background: #fff7ed;
+    border-left: 4px solid #e0894a;
+    padding: 10px 14px;
+    margin: 8px 0 4px;
+    border-radius: 0 6px 6px 0;
+    font-size: 9.8pt;
+  }
+  .note {
+    color: #6b7280;
+    font-size: 9.2pt;
+    font-style: italic;
+    margin: 3px 0 0 30px;
+  }
+  .footer-flow {
+    margin-top: 26px;
+    background: #f3f5f8;
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 9.8pt;
+  }
+  .footer-flow ol { margin: 6px 0 0; padding-left: 18px; }
+  .footer-flow li { margin: 4px 0; }
+  .tag {
+    display: inline-block;
+    background: #b8865b;
+    color: #fff;
+    font-size: 7.5pt;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 10px;
+    vertical-align: middle;
+    margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>WhatsApp Bot — Verification Requirements</h1>
+    <div class="sub">Silky Touch by Haia Dabbah · what we need to get the bot live</div>
+  </div>
+
+  <div class="intro">
+    To run the WhatsApp bot on a dedicated business number, Meta requires the business to be
+    verified. An Israeli <span class="heb">עוסק מורשה</span> (or <span class="heb">עוסק פטור</span>)
+    certificate is an accepted document. The most common reason verification fails is a
+    <strong>name or address mismatch</strong> — so please provide the details exactly as printed
+    on the certificate.
+  </div>
+
+  <h2><span class="emoji">📄</span>Documents</h2>
+  <div class="item"><span class="box"></span>
+    <span class="t">Business registration certificate</span> <span class="tag">REQUIRED</span>
+    <div class="d">A clear photo / scan / PDF of the <span class="heb">תעודת עוסק מורשה</span>
+    (or <span class="heb">עוסק פטור</span>). This is the document Meta verifies against.</div>
+  </div>
+  <div class="item"><span class="box"></span>
+    <span class="t">Backup proof of address</span> <span class="tag">IF ASKED</span>
+    <div class="d">A utility bill, bank statement, or invoice showing the <strong>same name and
+    address</strong> as the certificate — only if Meta requests a second document.</div>
+  </div>
+
+  <h2><span class="emoji">✍️</span>Exact details (copy verbatim — matching is strict)</h2>
+  <div class="item"><span class="box"></span>
+    <span class="t">Legal business name</span> <span class="tag">REQUIRED</span>
+    <div class="d">Exactly as printed on the certificate — often the owner's full name
+    (e.g. "Haia Dabbah"), not the brand. Goes in Meta's <em>legal name</em> field.</div>
+  </div>
+  <div class="item"><span class="box"></span>
+    <span class="t">Registered address</span> <span class="tag">REQUIRED</span>
+    <div class="d">Exactly as it appears on the certificate.</div>
+  </div>
+  <div class="item"><span class="box"></span>
+    <span class="t">עוסק / tax number</span>
+    <div class="d">The business ID number shown on the certificate.</div>
+  </div>
+  <div class="item"><span class="box"></span>
+    <span class="t">Business phone number</span> <span class="tag">REQUIRED</span>
+    <div class="d">For Meta's confirmation code (call/SMS). Can be Haia's regular number — it does
+    <strong>not</strong> have to be the bot's number.</div>
+  </div>
+  <div class="item"><span class="box"></span>
+    <span class="t">Business email</span>
+    <div class="d">Any working email for the contact field.</div>
+  </div>
+
+  <div class="critical">
+    <strong>These four decide everything:</strong> the certificate, the legal name, the address,
+    and the confirmation phone — and the name + address must match the certificate character-for-character.
+  </div>
+
+  <h2><span class="emoji">🎨</span>Profile assets (for the WhatsApp profile — not for verification)</h2>
+  <div class="item"><span class="box"></span>
+    <span class="t">Display name: “Silky Touch”</span>
+    <div class="d">What clients see as the business name (Meta reviews it separately; it may differ
+    from the legal name).</div>
+  </div>
+  <div class="item"><span class="box"></span>
+    <span class="t">Logo</span>
+    <div class="d">Already available — covered.</div>
+  </div>
+  <div class="item"><span class="box"></span>
+    <span class="t">Category, short description, opening hours</span>
+    <div class="d">e.g. “Beauty, spa &amp; salon”, a one-line description, and business hours.</div>
+  </div>
+
+  <h2><span class="emoji">🔑</span>Access</h2>
+  <div class="item"><span class="box"></span>
+    <span class="t">Meta Business Manager admin access</span> <span class="tag">REQUIRED</span>
+    <div class="d">Verification is submitted inside Meta Business Manager (Security Center →
+    Business Verification), which needs the Facebook login that owns the Meta Business account.
+    Either Haia submits it (guided), or he adds you as an <strong>admin</strong>.</div>
+  </div>
+
+  <div class="footer-flow">
+    <strong>What happens once these are in hand</strong>
+    <ol>
+      <li>Submit business verification in Meta Business Manager (with field-by-field guidance on the name/address match).</li>
+      <li>Meta reviews — faster than a blind appeal, because there's now a real document.</li>
+      <li>The WhatsApp sender flips ONLINE → display name set to “Silky Touch”, webhook confirmed, app deployed → <strong>bot is live</strong>.</li>
+    </ol>
+  </div>
+
+</body>
+</html>
