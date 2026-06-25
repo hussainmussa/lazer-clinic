@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
 
 /** Paths that do not require an authenticated session. */
-const PUBLIC_PATHS = ["/login", "/welcome"];
+const PUBLIC_PATHS = ["/login", "/welcome", "/welcome/ar"];
 
 /**
  * Customer-facing marketing domain(s). Requests to these hosts are served the
@@ -34,7 +34,15 @@ export async function updateSession(request: NextRequest) {
   // (Static assets like the logo are already excluded by the matcher config.)
   const host = (request.headers.get("host") ?? "").toLowerCase();
   if (MARKETING_HOSTS.includes(host)) {
-    if (request.nextUrl.pathname === "/welcome") {
+    const p = request.nextUrl.pathname;
+    // Arabic landing: /ar → /welcome/ar (already-rewritten path passes through).
+    if (p === "/ar" || p === "/welcome/ar") {
+      if (p === "/welcome/ar") return NextResponse.next({ request });
+      const url = request.nextUrl.clone();
+      url.pathname = "/welcome/ar";
+      return NextResponse.rewrite(url);
+    }
+    if (p === "/welcome") {
       return NextResponse.next({ request });
     }
     const url = request.nextUrl.clone();
