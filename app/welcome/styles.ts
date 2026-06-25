@@ -135,4 +135,7 @@ export const CSS = `
 [dir="rtl"] .lp .eyebrow{letter-spacing:0;text-transform:none;}
 [dir="rtl"] .lp .dsp{letter-spacing:0;}
 [dir="rtl"] .lp-foot h4{letter-spacing:0;text-transform:none;}
+/* El Messiri tops out at 700 — cap headings so no faux-bold is synthesized */
+[dir="rtl"] .lp-hero h1,[dir="rtl"] .lp-head h2,[dir="rtl"] .lp-cta h2{font-weight:700;}
+[dir="rtl"] .lp-hero h1{line-height:1.15;}
 `;

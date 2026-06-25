@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import { Cairo, Tajawal } from "next/font/google";
+import { El_Messiri, Tajawal } from "next/font/google";
 import { CSS } from "../styles";
 
 /**
  * Arabic (RTL) marketing landing — served at silkytouchbyhaia.com/ar via the
  * marketing host rewrite in middleware. Mirrors the English `/welcome` page
  * (shared CSS in ../styles), translated into clear, warm Arabic with a right-to
- * -left layout and Arabic-capable fonts.
+ * -left layout and Arabic-capable fonts (El Messiri headings + Tajawal body).
  */
 
-const display = Cairo({
+const display = El_Messiri({
   subsets: ["arabic"],
-  weight: ["600", "700", "800"],
+  weight: ["600", "700"],
   variable: "--font-lp-display",
   display: "swap",
 });
