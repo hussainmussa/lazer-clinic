@@ -44,6 +44,21 @@ export const DEFAULT_HOURS: DayHours[] = [0, 1, 2, 3, 4, 5, 6].map((weekday) => 
   close_time: "18:00",
 }));
 
+/**
+ * Converts an Israel-local wall-clock string ("YYYY-MM-DDTHH:MM", as the bot
+ * emits) into the correct UTC Date — accounting for Israel DST (UTC+2/+3).
+ * Without this, `new Date("...T14:00")` is parsed in the server's zone (UTC on
+ * Vercel), shifting every booking 2–3 hours.
+ */
+export function israelLocalToUtc(local: string): Date {
+  const clean = local.trim().replace(/(Z|[+-]\d{2}:?\d{2})$/, "");
+  const asIfUtc = new Date(`${clean}Z`);
+  if (Number.isNaN(asIfUtc.getTime())) return new Date(NaN);
+  const tz = new Date(asIfUtc.toLocaleString("en-US", { timeZone: "Asia/Jerusalem" }));
+  const utc = new Date(asIfUtc.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(asIfUtc.getTime() - (tz.getTime() - utc.getTime()));
+}
+
 /** Israel-local "YYYY-MM-DD" for a Date. */
 export function israelDate(d: Date): string {
   return new Intl.DateTimeFormat("en-CA", {

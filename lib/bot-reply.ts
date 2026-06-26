@@ -9,6 +9,7 @@ import {
   effectiveHours,
   scheduleSummary,
   israelDate,
+  israelLocalToUtc,
   type Schedule,
 } from "@/lib/clinic-hours";
 import type { Locale } from "@/types/database";
@@ -442,7 +443,9 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
     }) => {
       const t = treatments.find((x) => x.slug === treatment_slug);
       if (!t) return { ok: false, error: "unknown_treatment" };
-      const when = new Date(datetime);
+      // The model emits Israel-local wall-clock time; parse it as such so it's
+      // stored at the correct UTC instant (not shifted by the server's zone).
+      const when = israelLocalToUtc(datetime);
       if (Number.isNaN(when.getTime())) {
         return { ok: false, error: "invalid_datetime" };
       }
@@ -653,7 +656,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       if (appt.status === "cancelled") {
         return { ok: false, error: "already_cancelled" };
       }
-      const when = new Date(new_datetime);
+      const when = israelLocalToUtc(new_datetime);
       if (Number.isNaN(when.getTime())) {
         return { ok: false, error: "invalid_datetime" };
       }
