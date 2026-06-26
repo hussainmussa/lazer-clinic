@@ -2,29 +2,31 @@
 
 After `/clear`, tell Claude: **"read RESUME.md"**. (Key facts are also in auto-memory.)
 
-## 🔴 PENDING — run in the Supabase SQL editor (verified against the LIVE DB 2026-06-27)
-Reminders/check-ups have **never sent a single message** because these columns the cron
-selects are MISSING — the query errors and silently returns no rows every run.
-(`reminder_48h_at`, `wellbeing_at`, `messages.media_url` ALREADY exist — do NOT re-add.)
-```sql
--- The 3 columns the reminders cron needs but that are missing (phase4-notification-flags.sql)
-alter table public.appointments
-  add column if not exists reminder_24h_at timestamptz,
-  add column if not exists reminder_2h_at  timestamptz,
-  add column if not exists postcare_at     timestamptz;
-```
-Then run the whole **`scripts/add-clinic-schedule.sql`** — the `clinic_hours` table is also
-missing, so bot working-hours run on the hardcoded fallback. Optional:
-`alter publication supabase_realtime add table conversations;`
+## ✅ REMINDERS NOW LIVE (fixed 2026-06-27) — Phases 1–3 done
+Reminders/check-ups had **never sent** — the cron selected 3 columns missing from the live
+DB, so its query silently returned no rows. Fixed + deployed. Done this session:
+- **Phase 1 (SQL applied):** added `reminder_24h_at`, `reminder_2h_at`, `postcare_at` and ran
+  `scripts/add-clinic-schedule.sql` (clinic_hours). (`reminder_48h_at`, `wellbeing_at`,
+  `messages.media_url` already existed.)
+- **Phase 2 (deployed):** cron fixes + UI work live in prod (`vercel --prod`).
+- **Phase 3 (scheduler):** `CRON_SECRET` rotated 2026-06-27 (new value NOT stored here — it's
+  in Vercel prod env). External scheduler set up on **cron-job.org** hitting
+  **`https://app.silkytouchbyhaia.com/api/cron/{reminders,checkups}?secret=…`** every 15 min /
+  daily 09:00. ⚠️ API is on the **`app.` subdomain** — the apex `silkytouchbyhaia.com` serves
+  the marketing page and returns 200 HTML for `/api/*` (don't point crons there).
+- Verified working: `{"checked":3,"sent":[]}` 200, no errors, idempotent (no re-sends).
 
-⚠️ Even after the SQL, reminders only deliver to clients **inside** WhatsApp's 24h window
-until approved **templates** are set — see `docs/whatsapp-templates.md`. Cron is now
-template-ready (`WHATSAPP_<TYPE>_CONTENT_SID_<LANG>`), free-form fallback otherwise.
-And the 15-min cadence needs the new **`.github/workflows/cron-reminders.yml`** (Vercel
-Hobby runs crons once/day) — add `CRON_SECRET` + `APP_BASE_URL` repo secrets to enable it.
-
-## ⏳ Undeployed commit
-- `e8d2908` "UI: mobile day agenda, dashboard impact strip, real logo" is committed locally but **NOT deployed**. Build + lint pass. Deploy with `vercel --prod` when ready. (No DB dependency — safe to deploy anytime.)
+### 🟡 Phase 4 — templates SUBMITTED 2026-06-27, awaiting Meta approval
+All 12 templates (reminder/postcare/wellbeing/rebook × EN/HE/AR) created in Twilio + submitted
+for approval (category Utility), status `received`. **SIDs recorded in `docs/template-sids.md`.**
+Submission succeeded → the WABA CAN submit templates (the previously-restricted Meta account
+fear didn't block it). NEXT once each shows `approved`: set its `WHATSAPP_<TYPE>_CONTENT_SID_<LANG>`
+env var in Vercel + `vercel --prod`. ⚠️ Do NOT set a SID before it's approved — the cron would
+try the template, Twilio rejects it, and the free-form fallback won't trigger (it only fires when
+no SID is set), breaking the currently-working in-window sends. Check status:
+`GET https://content.twilio.com/v1/Content/<SID>/ApprovalRequests` → `whatsapp.status`.
+(`.github/workflows/cron-reminders.yml` is an alt scheduler for once GitHub push works — currently
+using cron-job.org.)
 
 ## ✅ Live state
 - Bot LIVE on Israeli SIM **+972529339624** (gpt-4.1-mini). Webhook → `https://lazer-clinic.vercel.app/api/webhook/incoming`.
