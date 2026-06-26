@@ -100,7 +100,7 @@ export default async function ConversationPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur supports-backdrop-filter:bg-background/80 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="ghost"
