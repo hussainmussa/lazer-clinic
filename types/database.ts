@@ -146,6 +146,8 @@ export interface Database {
           role: MessageRole;
           staff_id: string | null;
           content: string;
+          /** Public URL of an inbound image/media, shown in the dashboard chat. */
+          media_url: string | null;
           language_detected: string | null;
           twilio_message_sid: string | null;
           created_at: string;
@@ -156,6 +158,7 @@ export interface Database {
           role: MessageRole;
           staff_id?: string | null;
           content: string;
+          media_url?: string | null;
           language_detected?: string | null;
           twilio_message_sid?: string | null;
           created_at?: string;

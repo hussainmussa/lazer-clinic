@@ -225,6 +225,26 @@ async function handle(req: NextRequest) {
     }
   }
 
+  // --- Auto-return to bot: a human takeover idle for >1h flips back to the bot,
+  //     so a staff member who forgot to hand back doesn't leave the bot off. ---
+  const { data: stale } = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("status", "human_active")
+    .lt("updated_at", new Date(now - 60 * 60_000).toISOString())
+    .returns<{ id: string }[]>();
+  for (const c of stale ?? []) {
+    const { error } = await supabase
+      .from("conversations")
+      .update({
+        status: "bot_active",
+        handoff_taken_by: null,
+        updated_at: new Date(now).toISOString(),
+      })
+      .eq("id", c.id);
+    sent.push({ id: c.id, type: "auto-return-to-bot", ok: !error, error: error?.message });
+  }
+
   return NextResponse.json({
     checked: (upcoming?.length ?? 0) + (past?.length ?? 0),
     sent,

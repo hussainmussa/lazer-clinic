@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { randomUUID } from "node:crypto";
 import type { ModelMessage } from "ai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -239,13 +240,46 @@ export async function POST(request: NextRequest) {
     last_contact_at: now,
   };
   if (lang !== storedLang) clientUpdate.preferred_language = lang;
+
+  // Persist an inbound image to Storage so staff can see it in the dashboard
+  // (Twilio media URLs require auth + expire, so we re-host a public copy).
+  let mediaPublicUrl: string | null = null;
+  if (image) {
+    try {
+      const ext = image.mime.includes("png") ? "png" : "jpg";
+      const path = `${conversation.id}/${Date.now()}-${randomUUID()}.${ext}`;
+      const up = await supabase.storage
+        .from("wa-media")
+        .upload(path, image.bytes, { contentType: image.mime });
+      if (!up.error) {
+        mediaPublicUrl = supabase.storage.from("wa-media").getPublicUrl(path)
+          .data.publicUrl;
+      } else {
+        console.error("[webhook] image upload failed:", up.error.message);
+      }
+    } catch (err) {
+      console.error("[webhook] image upload error:", err);
+    }
+  }
+
+  const inboundRow: {
+    conversation_id: string;
+    role: "client";
+    content: string;
+    twilio_message_sid: string | null;
+    media_url?: string;
+  } = {
+    conversation_id: conversation.id,
+    role: "client",
+    content: body,
+    twilio_message_sid: sid || null,
+  };
+  // Only set media_url when there's an image, so text inserts never reference the
+  // column (keeps the bot working even before the media_url migration is applied).
+  if (mediaPublicUrl) inboundRow.media_url = mediaPublicUrl;
+
   await Promise.all([
-    supabase.from("messages").insert({
-      conversation_id: conversation.id,
-      role: "client",
-      content: body,
-      twilio_message_sid: sid || null,
-    }),
+    supabase.from("messages").insert(inboundRow),
     supabase.from("clients").update(clientUpdate).eq("id", clientId),
     supabase
       .from("conversations")

@@ -45,8 +45,16 @@ export function ConversationLive({
       )
       .subscribe();
 
+    // Polling fallback: realtime can silently miss events (RLS / dropped socket),
+    // which left staff not seeing new messages during a human takeover. A light
+    // poll while the tab is visible keeps the thread current regardless.
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 7000);
+
     return () => {
       supabase.removeChannel(channel);
+      clearInterval(poll);
     };
   }, [conversationId, router]);
 

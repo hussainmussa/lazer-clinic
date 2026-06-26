@@ -27,7 +27,7 @@ type ConversationDetail = Pick<
 
 type MessageRow = Pick<
   Message,
-  "id" | "role" | "content" | "staff_id" | "created_at"
+  "id" | "role" | "content" | "media_url" | "staff_id" | "created_at"
 >;
 
 const bubbleStyle: Record<Message["role"], string> = {
@@ -60,7 +60,7 @@ export default async function ConversationPage({
 
   const { data: messageData } = await supabase
     .from("messages")
-    .select("id, role, content, staff_id, created_at")
+    .select("id, role, content, media_url, staff_id, created_at")
     .eq("conversation_id", id)
     .order("created_at", { ascending: true })
     .returns<MessageRow[]>();
@@ -148,6 +148,8 @@ export default async function ConversationPage({
         ) : (
           messages.map((m) => {
             const clinicSide = m.role !== "client";
+            // Hide the "[photo]" placeholder text when we have the actual image.
+            const caption = m.media_url && m.content === "[photo]" ? "" : m.content;
             return (
               <div
                 key={m.id}
@@ -169,7 +171,21 @@ export default async function ConversationPage({
                     bubbleStyle[m.role],
                   )}
                 >
-                  {m.content}
+                  {m.media_url ? (
+                    <a href={m.media_url} target="_blank" rel="noopener noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={m.media_url}
+                        alt=""
+                        className="max-h-64 rounded-lg"
+                      />
+                    </a>
+                  ) : null}
+                  {caption ? (
+                    <span className={m.media_url ? "mt-1 block" : undefined}>
+                      {caption}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             );
