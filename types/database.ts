@@ -318,6 +318,47 @@ export interface Database {
           },
         ];
       };
+      clinic_hours: {
+        Row: {
+          weekday: number; // 0 = Sunday … 6 = Saturday
+          is_open: boolean;
+          open_time: string; // "HH:MM"
+          close_time: string; // "HH:MM"
+        };
+        Insert: {
+          weekday: number;
+          is_open?: boolean;
+          open_time?: string;
+          close_time?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["clinic_hours"]["Insert"]>;
+        Relationships: [];
+      };
+      clinic_closures: {
+        Row: {
+          id: string;
+          start_date: string; // "YYYY-MM-DD"
+          end_date: string;
+          /** null = fully closed; set = custom hours for the range. */
+          open_time: string | null;
+          close_time: string | null;
+          reason: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          start_date: string;
+          end_date: string;
+          open_time?: string | null;
+          close_time?: string | null;
+          reason?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["clinic_closures"]["Insert"]
+        >;
+        Relationships: [];
+      };
       treatment_courses: {
         Row: {
           id: string;

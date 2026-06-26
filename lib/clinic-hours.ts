@@ -1,0 +1,152 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
+
+/**
+ * Clinic schedule: a weekly hours template + closures (days off / holidays /
+ * vacations / custom hours). Reads via the service-role client; falls back to a
+ * sensible default week if the tables don't exist yet (pre-migration), so the
+ * bot keeps working. Times are "HH:MM", dates "YYYY-MM-DD", weekday 0 = Sunday.
+ */
+
+export interface DayHours {
+  weekday: number;
+  is_open: boolean;
+  open_time: string;
+  close_time: string;
+}
+export interface Closure {
+  id: string;
+  start_date: string;
+  end_date: string;
+  /** null = fully closed; set = custom hours for the range. */
+  open_time: string | null;
+  close_time: string | null;
+  reason: string | null;
+}
+export interface Schedule {
+  hours: DayHours[];
+  closures: Closure[];
+}
+export interface EffectiveHours {
+  open: boolean;
+  openTime: string;
+  closeTime: string;
+  /** Closure reason when a closure governs the date (off or custom hours). */
+  reason: string | null;
+}
+
+type DB = SupabaseClient<Database>;
+
+export const DEFAULT_HOURS: DayHours[] = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+  weekday,
+  is_open: weekday <= 4, // Sun–Thu open, Fri–Sat closed
+  open_time: "09:00",
+  close_time: "18:00",
+}));
+
+/** Israel-local "YYYY-MM-DD" for a Date. */
+export function israelDate(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jerusalem",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+const WD: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+/** Weekday (0 = Sun) of a "YYYY-MM-DD" date, in Israel time. */
+export function weekdayOf(date: string): number {
+  const name = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jerusalem",
+    weekday: "short",
+  }).format(new Date(`${date}T12:00:00Z`));
+  return WD[name] ?? 0;
+}
+
+export async function fetchSchedule(supabase: DB): Promise<Schedule> {
+  try {
+    const today = israelDate(new Date());
+    const [h, c] = await Promise.all([
+      supabase
+        .from("clinic_hours")
+        .select("weekday, is_open, open_time, close_time")
+        .order("weekday"),
+      supabase
+        .from("clinic_closures")
+        .select("id, start_date, end_date, open_time, close_time, reason")
+        .gte("end_date", today)
+        .order("start_date"),
+    ]);
+    const hours =
+      h.data && h.data.length === 7 ? (h.data as DayHours[]) : DEFAULT_HOURS;
+    return { hours, closures: (c.data as Closure[]) ?? [] };
+  } catch {
+    return { hours: DEFAULT_HOURS, closures: [] };
+  }
+}
+
+/** Effective open hours for a given "YYYY-MM-DD" date. */
+export function effectiveHours(date: string, schedule: Schedule): EffectiveHours {
+  const closure = schedule.closures.find(
+    (c) => date >= c.start_date && date <= c.end_date,
+  );
+  if (closure) {
+    if (!closure.open_time || !closure.close_time) {
+      return { open: false, openTime: "", closeTime: "", reason: closure.reason };
+    }
+    return {
+      open: true,
+      openTime: closure.open_time,
+      closeTime: closure.close_time,
+      reason: closure.reason,
+    };
+  }
+  const wd = weekdayOf(date);
+  const h = schedule.hours.find((x) => x.weekday === wd) ?? DEFAULT_HOURS[wd];
+  return { open: h.is_open, openTime: h.open_time, closeTime: h.close_time, reason: null };
+}
+
+const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+/** One-line schedule summary (weekly hours + upcoming closures) for the prompt. */
+export function scheduleSummary(schedule: Schedule): string {
+  const weekly = [...schedule.hours]
+    .sort((a, b) => a.weekday - b.weekday)
+    .map(
+      (h) =>
+        `${DAY_NAMES[h.weekday]}: ${h.is_open ? `${h.open_time}-${h.close_time}` : "closed"}`,
+    )
+    .join("; ");
+  const closures = schedule.closures.length
+    ? schedule.closures
+        .map((c) => {
+          const range =
+            c.start_date === c.end_date
+              ? c.start_date
+              : `${c.start_date} to ${c.end_date}`;
+          const what =
+            c.open_time && c.close_time ? `${c.open_time}-${c.close_time}` : "CLOSED";
+          return `${range} ${what}${c.reason ? ` (${c.reason})` : ""}`;
+        })
+        .join("; ")
+    : "none";
+  return `Weekly hours — ${weekly}. Upcoming days off / special hours — ${closures}.`;
+}

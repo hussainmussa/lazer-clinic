@@ -391,5 +391,26 @@
     "en": "English",
     "he": "Hebrew",
     "ar": "Arabic"
+  },
+  "schedule": {
+    "title": "Clinic hours & days off",
+    "description": "Set weekly working hours and add holidays, vacations or special hours. The booking bot follows this — it won’t offer or book on closed days or outside hours.",
+    "weeklyHours": "Weekly hours",
+    "open": "Open",
+    "closed": "Closed",
+    "saveHours": "Save hours",
+    "hoursSaved": "Hours saved",
+    "closures": "Days off & special hours",
+    "noClosures": "No days off added yet.",
+    "startDate": "Start date",
+    "endDate": "End date (optional)",
+    "fullyClosed": "Closed all day",
+    "customHours": "Custom hours",
+    "reason": "Reason (optional)",
+    "reasonPlaceholder": "e.g. Holiday, Vacation",
+    "addClosure": "Add",
+    "closureAdded": "Added",
+    "closureDeleted": "Removed",
+    "manageLink": "Manage clinic hours & days off"
   }
 }

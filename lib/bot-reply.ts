@@ -4,6 +4,13 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTimeSlots } from "@/lib/whatsapp";
 import { spamConfig } from "@/lib/spam-guard";
+import {
+  fetchSchedule,
+  effectiveHours,
+  scheduleSummary,
+  israelDate,
+  type Schedule,
+} from "@/lib/clinic-hours";
 import type { Locale } from "@/types/database";
 
 export interface TreatmentLite {
@@ -183,7 +190,11 @@ function dateReference(): string {
   return lines.join("\n");
 }
 
-function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
+function systemPrompt(
+  lang: Locale,
+  treatments: TreatmentLite[],
+  schedule: Schedule,
+): string {
   const catalog =
     treatments
       .map(
@@ -198,7 +209,7 @@ function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
     lang === "ar"
       ? "Write your Arabic in warm, natural Palestinian colloquial dialect (اللهجة الفلسطينية المحكية) — the everyday spoken Arabic of Palestine, the way a friendly local clinic receptionist would talk — not formal Modern Standard Arabic. Keep it clear and easy to read, and keep treatment names, prices and any medical details accurate."
       : "",
-    "The clinic is open Sunday–Thursday, 9:00–18:00 (Israel time).",
+    `CLINIC SCHEDULE (Israel time) — ${scheduleSummary(schedule)} NEVER offer or confirm a time on a closed day or outside that day's open hours. If a customer asks for a closed day/time, tell them the clinic is closed then (mention the reason if there is one) and offer the nearest open day and time instead. Always rely on check_availability for the chosen day, which reports whether it's open and its hours.`,
     "The clinic runs a full suite of medical-grade devices, so it covers face AND body: lasers for hair removal that safely treat ALL skin tones and hair colors — including fair, thin and fine hair (with strong cooling for fast, comfortable sessions); Fotona Nd:YAG/Er:YAG lasers (skin resurfacing, laser facelift, vascular lesions, nail fungus, warts, snoring); Fotona StarWalker for tattoo and pigment removal; Venus Versa IPL + radiofrequency (photofacial, acne, rejuvenation); Gentlo RF microneedling (scars, pores, stretch marks, intimate rejuvenation); DEKA Onda (non-invasive fat reduction, cellulite, body tightening); DEKA Schwarzy (muscle toning & body sculpting); and HydraFacial. If a customer is unsure whether laser hair removal suits their skin tone or light hair, reassure them that it does.",
     "ROUTING — help the customer reach the RIGHT service: when they describe a concern, goal or body area (rather than naming a treatment), match it to the best-fit treatment(s) using each treatment's 'Ideal for' line in the catalog below. Recommend ONE clear option (at most two if it's genuinely a toss-up), say in one short phrase why it fits, then guide them into booking it. If the concern is ambiguous (e.g. they could want fat reduction vs. muscle toning, or active-acne vs. acne-scars), ask ONE short clarifying question first. If a concern matches no treatment, or sounds medical, offer to connect them with the team (escalate_to_human). Never invent a treatment that isn't in the catalog.",
     "Session spacing (share if asked): facial areas about every 4 weeks, body areas about every 6–10 weeks; most areas need several sessions for best results.",
@@ -228,7 +239,7 @@ function systemPrompt(lang: Locale, treatments: TreatmentLite[]): string {
     "• Call book_appointment ONLY when you have BOTH (a) the treatment, day and time, AND (b) the full intake above (full name, treatment area, prior-laser experience, and the safety screening). If any intake item is still missing, ask for it first — do NOT book yet. Once both are complete, book without asking for extra confirmation, and never re-ask for something already provided.",
     "• A reply like '17:00', '5pm', 'الساعة 5', or 'בשעה 5' IS the time (often a tapped button) — use it and never ask for the time again. Likewise treat a stated day as final.",
     "• Resolve weekdays using the date-reference table above; output the datetime as ISO 8601 local time, e.g. 2026-05-31T17:00.",
-    "• The clinic handles ONE appointment at a time. Before you offer slots OR confirm a booking on a given day, rely on check_availability(date) — only offer or confirm times that are free and within opening hours (Sun–Thu 9:00–18:00). If the customer asks for a time that overlaps a taken slot, tell them it's already booked and offer the nearest free times instead. Never invent availability and never confirm a time you haven't verified is free.",
+    "• The clinic handles ONE appointment at a time. Before you offer slots OR confirm a booking on a given day, rely on check_availability(date) — only offer or confirm times that are free and within that day's open hours from the CLINIC SCHEDULE above (and never on a closed day). If the customer asks for a time that overlaps a taken slot, tell them it's already booked and offer the nearest free times instead. Never invent availability and never confirm a time you haven't verified is free.",
     "• If something is genuinely missing (e.g. no treatment chosen yet), ask only for that one missing item, once.",
     "• When you call book_appointment, also pass the collected full name, treatment area, skin type (only if known), and a short English summary of their prior-laser experience and screening answers — so the clinic has them on file.",
     "• If book_appointment returns slot_taken, that time is no longer available — briefly apologize and offer another time (you may call offer_time_slots again). Never tell the customer it's booked unless the tool returned ok.",
@@ -308,6 +319,10 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
   // caller answers with empty TwiML (the list already went out via the API).
   const interactive = { sent: false, prompt: "" };
 
+  // The clinic's weekly hours + closures (days off / holidays / custom hours),
+  // so the bot never offers or books on a closed day or outside hours.
+  const schedule = await fetchSchedule(createAdminClient());
+
   const checkAvailability = tool({
     description:
       "Check which times are already booked on a given day. Call this BEFORE offering time slots or confirming a booking, so you never offer or confirm a time that's already taken (the clinic handles one appointment at a time).",
@@ -341,7 +356,14 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
           return `${timeFmt.format(s)}-${timeFmt.format(e)}`;
         })
         .sort();
-      return { date, opening_hours: "09:00-18:00 (Sun-Thu)", taken_times: taken };
+      const eff = effectiveHours(date, schedule);
+      return {
+        date,
+        open: eff.open,
+        opening_hours: eff.open ? `${eff.openTime}-${eff.closeTime}` : "CLOSED",
+        closure_reason: eff.reason,
+        taken_times: taken,
+      };
     },
   });
 
@@ -423,6 +445,29 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       if (Number.isNaN(when.getTime())) {
         return { ok: false, error: "invalid_datetime" };
       }
+
+      // Enforce the clinic schedule: no bookings on a closed day or outside the
+      // day's open hours (the appointment must also END by closing time).
+      const eff = effectiveHours(israelDate(when), schedule);
+      if (!eff.open) {
+        return { ok: false, error: "clinic_closed", reason: eff.reason };
+      }
+      const hhmm = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jerusalem",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const startHHMM = hhmm.format(when);
+      const endHHMM = hhmm.format(new Date(when.getTime() + t.duration_min * 60_000));
+      if (startHHMM < eff.openTime || endHHMM > eff.closeTime) {
+        return {
+          ok: false,
+          error: "outside_hours",
+          opening_hours: `${eff.openTime}-${eff.closeTime}`,
+        };
+      }
+
       const supabase = createAdminClient();
 
       // Booking cap: reject if the client already has the max upcoming bookings
@@ -736,7 +781,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
   try {
     const { text } = await generateText({
       model: openai(MODEL),
-      system: systemPrompt(lang, treatments),
+      system: systemPrompt(lang, treatments, schedule),
       messages,
       tools: {
         check_availability: checkAvailability,
