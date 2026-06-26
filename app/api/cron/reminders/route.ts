@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendWhatsAppMessage } from "@/lib/whatsapp";
+import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp";
 import type { Locale } from "@/types/database";
 
 // Node runtime (service-role client) + always dynamic (no caching).
@@ -99,6 +99,35 @@ function treatmentName(a: ApptRow, lang: Locale): string {
     : "appointment";
 }
 
+/**
+ * Send a proactive (business-initiated) message. Reminders / post-care /
+ * wellbeing almost always land OUTSIDE WhatsApp's 24-hour service window, where
+ * WhatsApp permits only APPROVED TEMPLATES — free-form text is rejected with
+ * error 63016.
+ *
+ * WhatsApp rejects templates whose body is only a variable, and a template's
+ * fixed text is language-specific, so each (type × language) is its own approved
+ * template with its own Content SID — read from WHATSAPP_<TYPE>_CONTENT_SID_<LANG>
+ * (e.g. WHATSAPP_REMINDER_CONTENT_SID_AR). Variables: REMINDER → {{1}} treatment,
+ * {{2}} when; POSTCARE/WELLBEING → {{1}} treatment. See docs/whatsapp-templates.md.
+ *
+ * When no SID is configured for that type+language we fall back to the localized
+ * free-form text (delivers only inside the 24h window) so the flow stays testable
+ * before the templates are approved.
+ */
+async function sendProactive(
+  type: "REMINDER" | "POSTCARE" | "WELLBEING",
+  lang: Locale,
+  phone: string,
+  variables: Record<string, string>,
+  fallbackText: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const sid = process.env[`WHATSAPP_${type}_CONTENT_SID_${lang.toUpperCase()}`];
+  return sid
+    ? sendWhatsAppTemplate(phone, sid, variables)
+    : sendWhatsAppMessage(phone, fallbackText);
+}
+
 async function handle(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const provided =
@@ -116,7 +145,7 @@ async function handle(req: NextRequest) {
   const sent: { id: string; type: string; ok: boolean; error?: string }[] = [];
 
   // --- Upcoming: 24h + 2h reminders (catch-up; column guard prevents repeats) ---
-  const { data: upcoming } = await supabase
+  const { data: upcoming, error: upcomingErr } = await supabase
     .from("appointments")
     .select(select)
     .in("status", ["booked", "confirmed"])
@@ -124,6 +153,11 @@ async function handle(req: NextRequest) {
     .lte("scheduled_at", new Date(now + 49 * 60 * 60_000).toISOString())
     .order("scheduled_at", { ascending: true })
     .returns<ApptRow[]>();
+  // Surface query failures loudly — a missing column used to make this return
+  // null silently, so reminders quietly never sent and nothing flagged it.
+  if (upcomingErr) {
+    console.error("[cron/reminders] upcoming query failed:", upcomingErr.message);
+  }
 
   for (const a of upcoming ?? []) {
     const phone = a.clients?.phone;
@@ -139,7 +173,13 @@ async function handle(req: NextRequest) {
       if (a.treatments?.prep_instructions) {
         msg += preCareText(lang, a.treatments.prep_instructions);
       }
-      const res = await sendWhatsAppMessage(phone, msg);
+      const res = await sendProactive(
+        "REMINDER",
+        lang,
+        phone,
+        { 1: treatment, 2: when },
+        msg,
+      );
       if (res.ok) {
         await supabase
           .from("appointments")
@@ -156,7 +196,13 @@ async function handle(req: NextRequest) {
       if (a.treatments?.prep_instructions) {
         msg += preCareText(lang, a.treatments.prep_instructions);
       }
-      const res = await sendWhatsAppMessage(phone, msg);
+      const res = await sendProactive(
+        "REMINDER",
+        lang,
+        phone,
+        { 1: treatment, 2: when },
+        msg,
+      );
       if (res.ok) {
         await supabase
           .from("appointments")
@@ -169,8 +215,11 @@ async function handle(req: NextRequest) {
 
     // 2h reminder window: the last couple of hours before the appointment.
     if (minsUntil <= 2 * 60 && minsUntil > 0 && !a.reminder_2h_at) {
-      const res = await sendWhatsAppMessage(
+      const res = await sendProactive(
+        "REMINDER",
+        lang,
         phone,
+        { 1: treatment, 2: when },
         reminderText(lang, treatment, when),
       );
       if (res.ok) {
@@ -185,13 +234,16 @@ async function handle(req: NextRequest) {
 
   // --- Recently finished: post-care (~30 min after) + wellbeing check (~2 days
   //     after). Look back far enough to catch the 2-day check (+ a buffer). ---
-  const { data: past } = await supabase
+  const { data: past, error: pastErr } = await supabase
     .from("appointments")
     .select(select)
     .in("status", ["booked", "confirmed", "completed"])
     .gte("scheduled_at", new Date(now - 4 * 24 * 60 * 60_000).toISOString())
     .lt("scheduled_at", new Date(now).toISOString())
     .returns<ApptRow[]>();
+  if (pastErr) {
+    console.error("[cron/reminders] past query failed:", pastErr.message);
+  }
 
   for (const a of past ?? []) {
     const phone = a.clients?.phone;
@@ -202,7 +254,13 @@ async function handle(req: NextRequest) {
 
     // Post-care: ~30 min after it ends.
     if (!a.postcare_at && now >= endMs + 30 * 60_000) {
-      const res = await sendWhatsAppMessage(phone, aftercareText(lang, treatment));
+      const res = await sendProactive(
+        "POSTCARE",
+        lang,
+        phone,
+        { 1: treatment },
+        aftercareText(lang, treatment),
+      );
       if (res.ok) {
         await supabase
           .from("appointments")
@@ -214,7 +272,13 @@ async function handle(req: NextRequest) {
 
     // Wellbeing check-up: ~2 days after it ends.
     if (!a.wellbeing_at && now >= endMs + 48 * 60 * 60_000) {
-      const res = await sendWhatsAppMessage(phone, wellbeingText(lang, treatment));
+      const res = await sendProactive(
+        "WELLBEING",
+        lang,
+        phone,
+        { 1: treatment },
+        wellbeingText(lang, treatment),
+      );
       if (res.ok) {
         await supabase
           .from("appointments")
@@ -245,9 +309,15 @@ async function handle(req: NextRequest) {
     sent.push({ id: c.id, type: "auto-return-to-bot", ok: !error, error: error?.message });
   }
 
+  const errors = [
+    upcomingErr && `upcoming: ${upcomingErr.message}`,
+    pastErr && `past: ${pastErr.message}`,
+  ].filter(Boolean);
+
   return NextResponse.json({
     checked: (upcoming?.length ?? 0) + (past?.length ?? 0),
     sent,
+    ...(errors.length ? { errors } : {}),
   });
 }
 

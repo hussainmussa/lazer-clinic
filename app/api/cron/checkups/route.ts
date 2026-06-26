@@ -15,9 +15,12 @@ export const dynamic = "force-dynamic";
  * cooldown window (tracked via treatment_courses.last_nudge_at).
  *
  * WhatsApp's 24h rule: these land weeks after the last message, so they must go
- * out as an APPROVED TEMPLATE (WHATSAPP_REBOOK_CONTENT_SID). Without a template
- * SID we fall back to a free-form send (works only inside the 24h window / the
- * sandbox) so the logic is testable before the template is approved.
+ * out as an APPROVED TEMPLATE. A template's fixed text is language-specific, so
+ * each language is its own approved template — WHATSAPP_REBOOK_CONTENT_SID_<LANG>
+ * (e.g. WHATSAPP_REBOOK_CONTENT_SID_HE), with {{1}} = treatment name. Without a
+ * SID for the client's language we fall back to a free-form send (works only
+ * inside the 24h window / the sandbox) so the logic is testable before approval.
+ * See docs/whatsapp-templates.md.
  *
  * Protect with CRON_SECRET (Bearer header or ?secret=). 401 if unset/mismatch.
  */
@@ -66,15 +69,17 @@ async function handle(req: NextRequest) {
 
   const supabase = createAdminClient();
   const now = Date.now();
-  const templateSid = process.env.WHATSAPP_REBOOK_CONTENT_SID;
 
-  const { data: courses } = await supabase
+  const { data: courses, error: coursesErr } = await supabase
     .from("treatment_courses")
     .select(
       "id, client_id, total_sessions, completed_sessions, interval_weeks, started_at, created_at, last_nudge_at, clients(phone, preferred_language), treatments(name_en, name_he, name_ar)",
     )
     .eq("status", "active")
     .returns<CourseRow[]>();
+  if (coursesErr) {
+    console.error("[cron/checkups] courses query failed:", coursesErr.message);
+  }
 
   const open = (courses ?? []).filter(
     (c) => c.completed_sessions < c.total_sessions && c.clients?.phone,
@@ -133,8 +138,9 @@ async function handle(req: NextRequest) {
     const remaining = c.total_sessions - c.completed_sessions;
     const text = nudgeText(lang, treatment, remaining);
 
-    const res = templateSid
-      ? await sendWhatsAppTemplate(c.clients!.phone, templateSid, { 1: text })
+    const sid = process.env[`WHATSAPP_REBOOK_CONTENT_SID_${lang.toUpperCase()}`];
+    const res = sid
+      ? await sendWhatsAppTemplate(c.clients!.phone, sid, { 1: treatment })
       : await sendWhatsAppMessage(c.clients!.phone, text);
 
     if (res.ok) {
@@ -146,7 +152,11 @@ async function handle(req: NextRequest) {
     sent.push({ course: c.id, ok: res.ok, error: res.error });
   }
 
-  return NextResponse.json({ checked: open.length, nudged: sent });
+  return NextResponse.json({
+    checked: open.length,
+    nudged: sent,
+    ...(coursesErr ? { errors: [`courses: ${coursesErr.message}`] } : {}),
+  });
 }
 
 export async function GET(req: NextRequest) {
