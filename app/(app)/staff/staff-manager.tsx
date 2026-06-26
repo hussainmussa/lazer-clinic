@@ -15,9 +15,18 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { cn } from "@/lib/utils";
-import { setStaffActive } from "./actions";
+import { setStaffActive, deleteStaff } from "./actions";
 import { InviteStaffDialog } from "./invite-staff-dialog";
 import { EditStaffDialog } from "./edit-staff-dialog";
 import type { Staff } from "@/types/database";
@@ -80,6 +89,9 @@ export function StaffManager({
                     active={s.active}
                     isSelf={s.id === currentStaffId}
                   />
+                  {s.id !== currentStaffId ? (
+                    <DeleteButton id={s.id} name={s.full_name} />
+                  ) : null}
                 </div>
               </li>
             ))}
@@ -130,6 +142,9 @@ export function StaffManager({
                         active={s.active}
                         isSelf={s.id === currentStaffId}
                       />
+                      {s.id !== currentStaffId ? (
+                        <DeleteButton id={s.id} name={s.full_name} />
+                      ) : null}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -190,5 +205,56 @@ function ActiveButton({
     >
       {active ? t("deactivate") : t("activate")}
     </Button>
+  );
+}
+
+function DeleteButton({ id, name }: { id: string; name: string }) {
+  const t = useTranslations("staff");
+  const tc = useTranslations("common");
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function onConfirm() {
+    startTransition(async () => {
+      const result = await deleteStaff(id);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(t("deleted"));
+      setOpen(false);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-destructive hover:text-destructive"
+          >
+            {tc("delete")}
+          </Button>
+        }
+      />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("deleteConfirmTitle")}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          {t("deleteConfirmBody", { name })}
+        </p>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline">{tc("cancel")}</Button>} />
+          <Button variant="destructive" onClick={onConfirm} disabled={pending}>
+            {tc("delete")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

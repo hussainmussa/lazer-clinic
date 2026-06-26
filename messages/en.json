@@ -356,7 +356,10 @@
     "activated": "Staff member activated.",
     "role_secretary": "Secretary",
     "role_clinician": "Clinician",
-    "role_admin": "Admin"
+    "role_admin": "Admin",
+    "deleted": "Staff member removed",
+    "deleteConfirmTitle": "Remove this staff member?",
+    "deleteConfirmBody": "This permanently deletes {name}’s account and login. Their past messages and handoffs stay but become unassigned. This cannot be undone."
   },
   "settings": {
     "title": "Settings",

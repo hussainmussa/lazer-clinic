@@ -356,7 +356,10 @@
     "activated": "איש הצוות הופעל.",
     "role_secretary": "מזכיר/ה",
     "role_clinician": "מטפל/ת",
-    "role_admin": "מנהל/ת"
+    "role_admin": "מנהל/ת",
+    "deleted": "חבר הצוות הוסר",
+    "deleteConfirmTitle": "להסיר את חבר הצוות?",
+    "deleteConfirmBody": "פעולה זו תמחק לצמיתות את החשבון וההתחברות של {name}. ההודעות וההעברות הקודמות יישארו אך ללא שיוך. לא ניתן לבטל."
   },
   "settings": {
     "title": "הגדרות",
