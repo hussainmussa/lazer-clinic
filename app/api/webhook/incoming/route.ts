@@ -367,7 +367,9 @@ export async function POST(request: NextRequest) {
       .select("role, content, created_at")
       .eq("conversation_id", conversation.id)
       .order("created_at", { ascending: false })
-      .limit(20)
+      // Keep the context tight — fewer tokens per LLM call eases the OpenAI
+      // per-minute rate limit during a fast multi-step booking.
+      .limit(12)
       .returns<{ role: string; content: string; created_at: string }[]>()
       .then((r) => r.data),
     getActiveTreatments(supabase),
