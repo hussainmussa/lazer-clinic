@@ -237,7 +237,7 @@ function systemPrompt(
     "BOOKING RULES — follow exactly:",
     "• To book you need three things: a treatment, a day, and a time. Track what the customer has ALREADY given across the whole conversation.",
     "• Once a day is chosen, call check_availability(date) FIRST to see that day's taken_times.",
-    "• When you have the treatment and the day but NOT the time, call offer_time_slots (with treatment_slug, the date as YYYY-MM-DD, and a short localized `prompt` inviting them to pick a time). If check_availability returned any taken_times for that day, name them in the `prompt` so the customer avoids them (e.g. '… note 10:00 and 14:00 are already booked'). This shows tappable time buttons — do NOT ask for the time in plain text, and write no other text that turn.",
+    "• When you have the treatment and the day but NOT the time, call offer_time_slots (with treatment_slug, the date as YYYY-MM-DD, and a short localized `prompt` inviting them to pick a time). Offer ONLY the free slots in check_availability's `available_times` (taken times are already removed from that list). NEVER list, offer, or accept a time that is not in `available_times`. This shows tappable time buttons — do NOT ask for the time in plain text, and write no other text that turn.",
     "• Call book_appointment ONLY when you have BOTH (a) the treatment, day and time, AND (b) the full intake above (full name, treatment area, prior-laser experience, and the safety screening). If any intake item is still missing, ask for it first — do NOT book yet. Once both are complete, book without asking for extra confirmation, and never re-ask for something already provided.",
     "• A reply like '17:00', '5pm', 'الساعة 5', or 'בשעה 5' IS the time (often a tapped button) — use it and never ask for the time again. Likewise treat a stated day as final.",
     "• Resolve weekdays using the date-reference table above; output the datetime as ISO 8601 local time, e.g. 2026-05-31T17:00.",
@@ -250,7 +250,8 @@ function systemPrompt(
     "CANCEL / RESCHEDULE — customers can manage their OWN bookings:",
     "• When they want to cancel or move an appointment, call list_my_appointments first. If they have exactly one upcoming appointment, act on that; if more than one, briefly ask which (by treatment/time).",
     "• To cancel: call cancel_appointment with its id, then confirm it's cancelled and offer to rebook.",
-    "• To reschedule: get the new day, call check_availability for it (offer_time_slots to pick a time if helpful), then call reschedule_appointment with the id and new datetime. If it returns slot_taken, that new time is busy — apologize and offer another. Confirm the new date/time once done.",
+    "• To reschedule: call list_my_appointments to get the appointment id, get the new day, call check_availability for it, then call reschedule_appointment with that id and the new datetime. If it returns slot_taken, that new time is busy — apologize and offer another. Confirm the new date/time once done.",
+    "• ⚠️ CHANGING an existing appointment = reschedule_appointment ONLY. It MOVES the existing booking. NEVER call book_appointment to change a time — that creates a DUPLICATE and leaves the old appointment in place. If the customer already has an upcoming appointment and wants a different time/day, reschedule it; only use book_appointment for a genuinely NEW, additional appointment.",
     "• Only ever cancel or move the customer's own appointments — never anyone else's.",
     "If the customer wants a human, tell them you'll connect them to the team.",
   ]
@@ -327,7 +328,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
 
   const checkAvailability = tool({
     description:
-      "Check which times are already booked on a given day. Call this BEFORE offering time slots or confirming a booking, so you never offer or confirm a time that's already taken (the clinic handles one appointment at a time).",
+      "Check a given day's availability. Returns `available_times` (the FREE slots — taken ones are already removed), `taken_times`, whether the day is `open`, and its hours. Call this BEFORE offering times or confirming a booking, and only ever offer/confirm a time from `available_times`.",
     inputSchema: z.object({
       date: z.string().describe("The day to check, as an ISO date e.g. 2026-06-10."),
     }),
@@ -359,12 +360,29 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
         })
         .sort();
       const eff = effectiveHours(date, schedule);
+      // Free 30-min start slots within open hours, excluding any taken range, so
+      // the bot can offer ONLY available times (taken slots are hidden, not just
+      // flagged).
+      const toMin = (s: string) => {
+        const [h, m] = s.split(":").map(Number);
+        return h * 60 + m;
+      };
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const takenRanges = taken.map((t) => t.split("-").map(toMin));
+      const available: string[] = [];
+      if (eff.open) {
+        for (let m = toMin(eff.openTime); m < toMin(eff.closeTime); m += 30) {
+          const clash = takenRanges.some(([s, e]) => m >= s && m < e);
+          if (!clash) available.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+        }
+      }
       return {
         date,
         open: eff.open,
         opening_hours: eff.open ? `${eff.openTime}-${eff.closeTime}` : "CLOSED",
         closure_reason: eff.reason,
         taken_times: taken,
+        available_times: available,
       };
     },
   });
