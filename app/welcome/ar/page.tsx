@@ -109,11 +109,11 @@ export default function WelcomePageAr() {
             <a href="#faq">أسئلة شائعة</a>
             <a href="#contact">تواصل معنا</a>
           </div>
-          <div className="lp-links">
+          <div className="lp-nav-cta">
             {/* Full reload (not next/link): switches document lang/dir via the host rewrite. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a className="lp-lang" href="/" lang="en" hrefLang="en">EN</a>
-            <a className="btn btn-primary" href={WA}>احجز عبر واتساب</a>
+            <a className="btn btn-primary lp-nav-book" href={WA}>احجز عبر واتساب</a>
           </div>
         </div>
       </nav>

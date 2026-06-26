@@ -35,6 +35,7 @@ export const CSS = `
 .lp-lang{font-family:var(--font-lp-display),sans-serif;font-weight:600;font-size:13px;color:var(--rose);border:1px solid var(--line);border-radius:999px;padding:6px 12px;}
 .lp-lang:hover{border-color:#d8cfdd;}
 .lp-nav .btn{padding:9px 16px;font-size:14px;}
+.lp-nav-cta{display:flex;align-items:center;gap:12px;}
 
 /* hero */
 .lp-hero{position:relative;text-align:center;padding:84px 0 8px;background:radial-gradient(60% 50% at 50% 0%,var(--rose-soft) 0%,transparent 70%);}
@@ -121,6 +122,7 @@ export const CSS = `
 }
 @media(max-width:620px){
   .lp-links{display:none;}
+  .lp-nav-book{display:none;}
   .lp-values,.lp-grid,.lp-foot .grid{grid-template-columns:1fr;}
   .lp-sec{padding:64px 0;}
   .lp-cta .box{padding:48px 22px;}

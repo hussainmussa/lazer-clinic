@@ -96,9 +96,9 @@ export default function WelcomePage() {
             <a href="#faq">FAQ</a>
             <a href="#contact">Contact</a>
           </div>
-          <div className="lp-links">
+          <div className="lp-nav-cta">
             <a className="lp-lang" href="/ar" lang="ar" hrefLang="ar">العربية</a>
-            <a className="btn btn-primary" href={WA}>Book on WhatsApp</a>
+            <a className="btn btn-primary lp-nav-book" href={WA}>Book on WhatsApp</a>
           </div>
         </div>
       </nav>
