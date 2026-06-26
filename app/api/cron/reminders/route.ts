@@ -90,6 +90,8 @@ type ApptRow = {
     name_he: string;
     name_ar: string;
     prep_instructions: string | null;
+    prep_instructions_he: string | null;
+    prep_instructions_ar: string | null;
   } | null;
 };
 
@@ -97,6 +99,21 @@ function treatmentName(a: ApptRow, lang: Locale): string {
   return a.treatments
     ? (a.treatments[`name_${lang}`] ?? a.treatments.name_en)
     : "appointment";
+}
+
+/**
+ * Prep instructions in the CLIENT's language. The base `prep_instructions` is
+ * English; HE/AR live in their own columns (the treatments form auto-translates
+ * on save). Fall back to the base text only if the localized one is missing —
+ * better than dropping safety prep, though it means an English line in a non-EN
+ * reminder until that treatment's translation is filled in.
+ */
+function prepInstructions(a: ApptRow, lang: Locale): string | null {
+  const t = a.treatments;
+  if (!t) return null;
+  if (lang === "he") return t.prep_instructions_he ?? t.prep_instructions;
+  if (lang === "ar") return t.prep_instructions_ar ?? t.prep_instructions;
+  return t.prep_instructions;
 }
 
 /**
@@ -141,7 +158,7 @@ async function handle(req: NextRequest) {
   const supabase = createAdminClient();
   const now = Date.now();
   const select =
-    "id, scheduled_at, duration_min, reminder_48h_at, reminder_24h_at, reminder_2h_at, postcare_at, wellbeing_at, clients(phone, preferred_language), treatments(name_en, name_he, name_ar, prep_instructions)";
+    "id, scheduled_at, duration_min, reminder_48h_at, reminder_24h_at, reminder_2h_at, postcare_at, wellbeing_at, clients(phone, preferred_language), treatments(name_en, name_he, name_ar, prep_instructions, prep_instructions_he, prep_instructions_ar)";
   const sent: { id: string; type: string; ok: boolean; error?: string }[] = [];
 
   // --- Upcoming: 24h + 2h reminders (catch-up; column guard prevents repeats) ---
@@ -170,9 +187,8 @@ async function handle(req: NextRequest) {
     // 48h reminder window: from two days out down to 24h before.
     if (minsUntil <= 48 * 60 && minsUntil > 24 * 60 && !a.reminder_48h_at) {
       let msg = reminderText(lang, treatment, when);
-      if (a.treatments?.prep_instructions) {
-        msg += preCareText(lang, a.treatments.prep_instructions);
-      }
+      const prep = prepInstructions(a, lang);
+      if (prep) msg += preCareText(lang, prep);
       const res = await sendProactive(
         "REMINDER",
         lang,
@@ -193,9 +209,8 @@ async function handle(req: NextRequest) {
     // 24h reminder window: from a day out down to 2h before.
     if (minsUntil <= 24 * 60 && minsUntil > 2 * 60 && !a.reminder_24h_at) {
       let msg = reminderText(lang, treatment, when);
-      if (a.treatments?.prep_instructions) {
-        msg += preCareText(lang, a.treatments.prep_instructions);
-      }
+      const prep = prepInstructions(a, lang);
+      if (prep) msg += preCareText(lang, prep);
       const res = await sendProactive(
         "REMINDER",
         lang,
