@@ -52,8 +52,8 @@ export const metadata: Metadata = {
   },
 };
 
-const WHATSAPP = "972535605685";
-const PHONE_DISPLAY = "+972 53 560 5685";
+const WHATSAPP = "972529339624";
+const PHONE_DISPLAY = "+972 52 933 9624";
 const EMAIL = "Silkytouch.byhaia@gmail.com";
 const WA = `https://wa.me/${WHATSAPP}`;
 
