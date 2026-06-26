@@ -32,12 +32,18 @@ interface CalEvent extends Event {
 /** Event body — customer name on top, treatment underneath. */
 function EventBlock({ event }: { event: CalEvent }) {
   return (
-    <div className="flex h-full flex-col justify-center overflow-hidden px-0.5 leading-tight">
-      <span className="truncate text-[0.78rem] font-semibold">
+    <div className="flex h-full flex-col justify-start overflow-hidden px-0.5 leading-tight">
+      <span
+        className="truncate text-[0.78rem] font-semibold"
+        title={event.title as string}
+      >
         {event.title as string}
       </span>
       {event.treatmentLabel ? (
-        <span className="truncate text-[0.68rem] opacity-90">
+        <span
+          className="truncate text-[0.68rem] opacity-90"
+          title={event.treatmentLabel}
+        >
           {event.treatmentLabel}
         </span>
       ) : null}
@@ -137,9 +143,11 @@ export function AppointmentCalendar({
           const cancelled = event.resource.status === "cancelled";
           return {
             style: {
-              backgroundColor: color,
-              borderColor: color,
-              opacity: cancelled ? 0.55 : 1,
+              // Soft pastel tint + a solid accent bar on the leading edge.
+              backgroundColor: `${color}24`,
+              borderInlineStart: `3px solid ${color}`,
+              color: "var(--foreground)",
+              opacity: cancelled ? 0.6 : 1,
               textDecoration: cancelled ? "line-through" : undefined,
             },
           };

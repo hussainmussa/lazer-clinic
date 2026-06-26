@@ -54,6 +54,7 @@ export function can(
 export type IconName =
   | "LayoutDashboard"
   | "Users"
+  | "MessageSquare"
   | "Inbox"
   | "CalendarDays"
   | "Sparkles"
@@ -82,6 +83,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: "Users",
     section: "workspace",
     resource: "clients",
+  },
+  {
+    href: "/conversations",
+    labelKey: "conversations",
+    icon: "MessageSquare",
+    section: "workspace",
+    resource: "conversations",
   },
   {
     href: "/handoffs",

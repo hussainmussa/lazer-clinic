@@ -307,9 +307,9 @@
   margin-top: 1px;
 }
 
-/* Comfier rows = bigger tap targets and less cramped on phones. */
+/* Comfier rows = bigger tap targets and more room for event text. */
 .rbc-timeslot-group {
-  min-height: 52px;
+  min-height: 64px;
 }
 .rbc-day-slot .rbc-event {
   border: none;

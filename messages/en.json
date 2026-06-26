@@ -45,7 +45,8 @@
     "menu": "Menu",
     "sectionWorkspace": "Workspace",
     "sectionCatalog": "Catalog",
-    "sectionAdmin": "Administration"
+    "sectionAdmin": "Administration",
+    "conversations": "Chats"
   },
   "auth": {
     "title": "Sign in",
@@ -415,5 +416,10 @@
     "closureAdded": "Added",
     "closureDeleted": "Removed",
     "manageLink": "Manage clinic hours & days off"
+  },
+  "conversationsList": {
+    "title": "Chats",
+    "subtitle": "Recent WhatsApp conversations",
+    "empty": "No conversations yet"
   }
 }

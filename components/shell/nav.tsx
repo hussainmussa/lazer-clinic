@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Inbox,
   LayoutDashboard,
+  MessageSquare,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -25,6 +26,7 @@ import type { Role } from "@/types/database";
 const ICONS: Record<IconName, LucideIcon> = {
   LayoutDashboard,
   Users,
+  MessageSquare,
   Inbox,
   CalendarDays,
   Sparkles,

@@ -45,7 +45,8 @@
     "menu": "תפריט",
     "sectionWorkspace": "סביבת עבודה",
     "sectionCatalog": "קטלוג",
-    "sectionAdmin": "ניהול"
+    "sectionAdmin": "ניהול",
+    "conversations": "צ׳אטים"
   },
   "auth": {
     "title": "כניסה",
@@ -415,5 +416,10 @@
     "closureAdded": "נוסף",
     "closureDeleted": "הוסר",
     "manageLink": "ניהול שעות פעילות וימי חופש"
+  },
+  "conversationsList": {
+    "title": "צ׳אטים",
+    "subtitle": "שיחות וואטסאפ אחרונות",
+    "empty": "אין שיחות עדיין"
   }
 }

@@ -45,7 +45,8 @@
     "menu": "القائمة",
     "sectionWorkspace": "مساحة العمل",
     "sectionCatalog": "الكتالوج",
-    "sectionAdmin": "الإدارة"
+    "sectionAdmin": "الإدارة",
+    "conversations": "المحادثات"
   },
   "auth": {
     "title": "تسجيل الدخول",
@@ -415,5 +416,10 @@
     "closureAdded": "تمت الإضافة",
     "closureDeleted": "تمت الإزالة",
     "manageLink": "إدارة ساعات العمل وأيام الإجازة"
+  },
+  "conversationsList": {
+    "title": "المحادثات",
+    "subtitle": "آخر محادثات واتساب",
+    "empty": "لا توجد محادثات بعد"
   }
 }
