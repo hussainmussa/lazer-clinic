@@ -273,9 +273,12 @@ export interface Database {
           /** Optional link to a multi-session treatment course (Phase 2). */
           course_id: string | null;
           /** Notification send-timestamps — dedupe reminders/post-care (Phase 4). */
+          reminder_48h_at: string | null;
           reminder_24h_at: string | null;
           reminder_2h_at: string | null;
           postcare_at: string | null;
+          /** Post-treatment wellbeing check-up send-timestamp (~2 days after). */
+          wellbeing_at: string | null;
         };
         Insert: {
           id?: string;
@@ -288,9 +291,11 @@ export interface Database {
           notes?: string | null;
           created_at?: string;
           course_id?: string | null;
+          reminder_48h_at?: string | null;
           reminder_24h_at?: string | null;
           reminder_2h_at?: string | null;
           postcare_at?: string | null;
+          wellbeing_at?: string | null;
         };
         Update: Partial<
           Database["public"]["Tables"]["appointments"]["Insert"]

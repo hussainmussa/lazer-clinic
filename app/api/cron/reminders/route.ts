@@ -63,13 +63,27 @@ function aftercareText(lang: Locale, treatment: string): string {
   return `💜 Thanks for visiting Silky Touch! After your ${treatment}: use SPF 50+ on the area for ~4 weeks and avoid sauna, hot showers and intense exercise for 24–48h. Mild redness is normal. We're here for any questions 🙏`;
 }
 
+/** Wellbeing check-up sent ~2 days after the treatment. Invites a reply so the
+ *  bot (and staff, via escalation) can follow up on any issue. */
+function wellbeingText(lang: Locale, treatment: string): string {
+  if (lang === "he") {
+    return `💜 היי! עברו כמה ימים מאז הטיפול שלך (${treatment}) ב-Silky Touch. איך את/ה מרגיש/ה — יש אדמומיות, גירוי או משהו שמטריד? כתבו לנו כאן ונשמח לעזור או לחבר אתכם לצוות 🙏`;
+  }
+  if (lang === "ar") {
+    return `💜 مرحبًا! مرّ يومان على جلستك (${treatment}) في Silky Touch. كيف حالك — في أي احمرار أو تهيّج أو شي مقلق؟ اكتب/ي لنا هون ومنساعدك، أو منوصلك بالفريق 🙏`;
+  }
+  return `💜 Hi! It's been a couple of days since your ${treatment} at Silky Touch. How are you feeling — any redness, irritation or concerns? Just reply here and we'll help, or connect you with our team 🙏`;
+}
+
 type ApptRow = {
   id: string;
   scheduled_at: string;
   duration_min: number;
+  reminder_48h_at: string | null;
   reminder_24h_at: string | null;
   reminder_2h_at: string | null;
   postcare_at: string | null;
+  wellbeing_at: string | null;
   clients: { phone: string; preferred_language: Locale | null } | null;
   treatments: {
     name_en: string;
@@ -98,7 +112,7 @@ async function handle(req: NextRequest) {
   const supabase = createAdminClient();
   const now = Date.now();
   const select =
-    "id, scheduled_at, duration_min, reminder_24h_at, reminder_2h_at, postcare_at, clients(phone, preferred_language), treatments(name_en, name_he, name_ar, prep_instructions)";
+    "id, scheduled_at, duration_min, reminder_48h_at, reminder_24h_at, reminder_2h_at, postcare_at, wellbeing_at, clients(phone, preferred_language), treatments(name_en, name_he, name_ar, prep_instructions)";
   const sent: { id: string; type: string; ok: boolean; error?: string }[] = [];
 
   // --- Upcoming: 24h + 2h reminders (catch-up; column guard prevents repeats) ---
@@ -107,7 +121,7 @@ async function handle(req: NextRequest) {
     .select(select)
     .in("status", ["booked", "confirmed"])
     .gte("scheduled_at", new Date(now).toISOString())
-    .lte("scheduled_at", new Date(now + 25 * 60 * 60_000).toISOString())
+    .lte("scheduled_at", new Date(now + 49 * 60 * 60_000).toISOString())
     .order("scheduled_at", { ascending: true })
     .returns<ApptRow[]>();
 
@@ -118,6 +132,23 @@ async function handle(req: NextRequest) {
     const minsUntil = (new Date(a.scheduled_at).getTime() - now) / 60_000;
     const treatment = treatmentName(a, lang);
     const when = whenLabel(lang, a.scheduled_at);
+
+    // 48h reminder window: from two days out down to 24h before.
+    if (minsUntil <= 48 * 60 && minsUntil > 24 * 60 && !a.reminder_48h_at) {
+      let msg = reminderText(lang, treatment, when);
+      if (a.treatments?.prep_instructions) {
+        msg += preCareText(lang, a.treatments.prep_instructions);
+      }
+      const res = await sendWhatsAppMessage(phone, msg);
+      if (res.ok) {
+        await supabase
+          .from("appointments")
+          .update({ reminder_48h_at: new Date(now).toISOString() })
+          .eq("id", a.id);
+      }
+      sent.push({ id: a.id, type: "48h", ok: res.ok, error: res.error });
+      continue;
+    }
 
     // 24h reminder window: from a day out down to 2h before.
     if (minsUntil <= 24 * 60 && minsUntil > 2 * 60 && !a.reminder_24h_at) {
@@ -152,34 +183,46 @@ async function handle(req: NextRequest) {
     }
   }
 
-  // --- Recently finished: one post-care message (~30 min after it ends) ---
+  // --- Recently finished: post-care (~30 min after) + wellbeing check (~2 days
+  //     after). Look back far enough to catch the 2-day check (+ a buffer). ---
   const { data: past } = await supabase
     .from("appointments")
     .select(select)
     .in("status", ["booked", "confirmed", "completed"])
-    .gte("scheduled_at", new Date(now - 24 * 60 * 60_000).toISOString())
+    .gte("scheduled_at", new Date(now - 4 * 24 * 60 * 60_000).toISOString())
     .lt("scheduled_at", new Date(now).toISOString())
     .returns<ApptRow[]>();
 
   for (const a of past ?? []) {
-    if (a.postcare_at) continue;
-    const endMs = new Date(a.scheduled_at).getTime() + a.duration_min * 60_000;
-    if (now < endMs + 30 * 60_000) continue; // wait ~30 min after it ends
     const phone = a.clients?.phone;
     if (!phone) continue;
     const lang = a.clients?.preferred_language ?? "en";
+    const treatment = treatmentName(a, lang);
+    const endMs = new Date(a.scheduled_at).getTime() + a.duration_min * 60_000;
 
-    const res = await sendWhatsAppMessage(
-      phone,
-      aftercareText(lang, treatmentName(a, lang)),
-    );
-    if (res.ok) {
-      await supabase
-        .from("appointments")
-        .update({ postcare_at: new Date(now).toISOString() })
-        .eq("id", a.id);
+    // Post-care: ~30 min after it ends.
+    if (!a.postcare_at && now >= endMs + 30 * 60_000) {
+      const res = await sendWhatsAppMessage(phone, aftercareText(lang, treatment));
+      if (res.ok) {
+        await supabase
+          .from("appointments")
+          .update({ postcare_at: new Date(now).toISOString() })
+          .eq("id", a.id);
+      }
+      sent.push({ id: a.id, type: "aftercare", ok: res.ok, error: res.error });
     }
-    sent.push({ id: a.id, type: "aftercare", ok: res.ok, error: res.error });
+
+    // Wellbeing check-up: ~2 days after it ends.
+    if (!a.wellbeing_at && now >= endMs + 48 * 60 * 60_000) {
+      const res = await sendWhatsAppMessage(phone, wellbeingText(lang, treatment));
+      if (res.ok) {
+        await supabase
+          .from("appointments")
+          .update({ wellbeing_at: new Date(now).toISOString() })
+          .eq("id", a.id);
+      }
+      sent.push({ id: a.id, type: "wellbeing", ok: res.ok, error: res.error });
+    }
   }
 
   return NextResponse.json({
