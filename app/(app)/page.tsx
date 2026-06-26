@@ -1,21 +1,24 @@
+import Image from "next/image";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   ArrowRight,
+  BellRing,
   CalendarClock,
   CalendarDays,
   Clock,
+  Globe,
   Inbox,
+  MessagesSquare,
   Sparkles,
   Users,
+  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -71,8 +74,16 @@ export default async function DashboardPage() {
   const weekAhead = new Date(today);
   weekAhead.setDate(weekAhead.getDate() + 7);
 
-  const [totalClients, todays, upcoming, activeTreatments, schedule, recent] =
-    await Promise.all([
+  const [
+    totalClients,
+    todays,
+    upcoming,
+    activeTreatments,
+    schedule,
+    recent,
+    botReplies,
+    remindersSent,
+  ] = await Promise.all([
       supabase.from("clients").select("id", { count: "exact", head: true }),
       supabase
         .from("appointments")
@@ -109,48 +120,94 @@ export default async function DashboardPage() {
         .order("created_at", { ascending: false })
         .limit(6)
         .returns<RecentHandoff[]>(),
+      // Impact metrics: replies the bot has sent, and reminders sent out.
+      supabase
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "bot"),
+      supabase
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .not("reminder_24h_at", "is", null),
     ]);
 
   const stats = [
     {
       key: "clients",
       icon: Users,
-      iconBg: "bg-gradient-to-br from-emerald-400 to-teal-500",
+      card: "border-violet-100 bg-violet-50 dark:border-violet-500/20 dark:bg-violet-500/10",
+      tile: "bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300",
       label: t("totalClients"),
       hint: t("totalClientsHint"),
       value: totalClients.count ?? 0,
       href: "/clients",
-      cta: t("viewClients"),
     },
     {
       key: "appointments",
       icon: CalendarDays,
-      iconBg: "bg-brand-gradient",
+      card: "border-rose-100 bg-rose-50 dark:border-rose-500/20 dark:bg-rose-500/10",
+      tile: "bg-rose-100 text-rose-500 dark:bg-rose-500/20 dark:text-rose-300",
       label: t("todaysAppointments"),
       hint: t("todaysAppointmentsHint"),
       value: todays.count ?? 0,
       href: "/appointments",
-      cta: t("viewAppointments"),
     },
     {
       key: "upcoming",
       icon: CalendarClock,
-      iconBg: "bg-gradient-to-br from-sky-400 to-blue-600",
+      card: "border-sky-100 bg-sky-50 dark:border-sky-500/20 dark:bg-sky-500/10",
+      tile: "bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300",
       label: t("upcomingAppointments"),
       hint: t("upcomingAppointmentsHint"),
       value: upcoming.count ?? 0,
       href: "/appointments",
-      cta: t("viewAppointments"),
     },
     {
       key: "treatments",
       icon: Sparkles,
-      iconBg: "bg-gradient-to-br from-fuchsia-400 to-purple-600",
+      card: "border-amber-100 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10",
+      tile: "bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300",
       label: t("activeTreatments"),
       hint: t("activeTreatmentsHint"),
       value: activeTreatments.count ?? 0,
       href: "/treatments",
-      cta: tc("viewAll"),
+    },
+  ];
+
+  // "Advantages" shown as numbers: two always-true capabilities + two live
+  // metrics that grow as the clinic uses the system.
+  const highlights = [
+    {
+      key: "alwaysOn",
+      icon: Zap,
+      iconBg: "bg-gradient-to-br from-amber-400 to-orange-500",
+      value: "24/7",
+      label: t("hlAlwaysOn"),
+      hint: t("hlAlwaysOnHint"),
+    },
+    {
+      key: "languages",
+      icon: Globe,
+      iconBg: "bg-gradient-to-br from-sky-400 to-indigo-500",
+      value: "3",
+      label: t("hlLanguages"),
+      hint: t("hlLanguagesHint"),
+    },
+    {
+      key: "replies",
+      icon: MessagesSquare,
+      iconBg: "bg-brand-gradient",
+      value: botReplies.count ?? 0,
+      label: t("hlReplies"),
+      hint: t("hlRepliesHint"),
+    },
+    {
+      key: "reminders",
+      icon: BellRing,
+      iconBg: "bg-gradient-to-br from-emerald-400 to-teal-500",
+      value: remindersSent.count ?? 0,
+      label: t("hlReminders"),
+      hint: t("hlRemindersHint"),
     },
   ];
 
@@ -159,53 +216,80 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("subtitle")} />
+      <div className="flex flex-col items-center gap-2 border-b pb-5 text-center">
+        <Image
+          src="/silky-touch-logo.png"
+          alt="Silky Touch by Haia"
+          width={1496}
+          height={1274}
+          priority
+          className="h-auto w-40"
+        />
+        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <Link
             key={s.key}
             href={s.href}
-            className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className={cn(
+              "group rounded-2xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-4",
+              s.card,
+            )}
           >
-            <Card className="relative h-full overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl">
-              {/* Soft coloured glow bleeding from the corner. */}
+            <div className="flex items-start justify-between">
               <div
-                aria-hidden
                 className={cn(
-                  "pointer-events-none absolute -end-8 -top-8 size-28 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-35",
-                  s.iconBg,
+                  "flex size-10 items-center justify-center rounded-xl",
+                  s.tile,
                 )}
-              />
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <CardDescription className="font-medium">
-                    {s.label}
-                  </CardDescription>
-                  <div
-                    className={cn(
-                      "flex size-10 items-center justify-center rounded-xl text-white shadow-md",
-                      s.iconBg,
-                    )}
-                  >
-                    <s.icon className="size-5" />
-                  </div>
-                </div>
-                <CardTitle className="font-heading text-4xl font-bold tabular-nums">
-                  {s.value}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">{s.hint}</span>
-                <span className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors group-hover:text-foreground">
-                  {s.cta}
-                  <ArrowRight className="size-4 rtl:rotate-180" />
-                </span>
-              </CardContent>
-            </Card>
+              >
+                <s.icon className="size-5" />
+              </div>
+              <ArrowRight className="size-4 text-foreground/25 transition-colors group-hover:text-foreground/60 rtl:rotate-180" />
+            </div>
+            <p className="mt-3 font-heading text-2xl font-bold tabular-nums sm:text-3xl">
+              {s.value}
+            </p>
+            <p className="text-sm font-medium leading-tight">{s.label}</p>
+            <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+              {s.hint}
+            </p>
           </Link>
         ))}
       </div>
+
+      {/* Impact highlights — the product's advantages, as a slim pill strip. */}
+      <section className="space-y-2">
+        <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <Sparkles className="size-3.5 text-primary" />
+          {t("hlTitle")}
+        </h2>
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+          {highlights.map((h) => (
+            <div
+              key={h.key}
+              className="flex shrink-0 items-center gap-2.5 rounded-full border bg-card px-3.5 py-2 shadow-sm"
+            >
+              <div
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-full text-white",
+                  h.iconBg,
+                )}
+              >
+                <h.icon className="size-3.5" />
+              </div>
+              <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                <span className="font-heading text-sm font-bold tabular-nums">
+                  {h.value}
+                </span>
+                <span className="text-xs text-muted-foreground">{h.label}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Today's schedule */}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, List } from "lucide-react";
+import { CalendarDays, Clock, List } from "lucide-react";
 import {
   Tabs,
   TabsContent,
@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import type { AppointmentStatus, Locale } from "@/types/database";
 import type { AppointmentRow } from "./page";
 import { AppointmentCalendar } from "./appointment-calendar";
+import { MobileDayAgenda } from "./mobile-day-agenda";
 import { AppointmentDialog } from "./appointment-dialog";
 
 const STATUSES: AppointmentStatus[] = [
@@ -58,12 +59,14 @@ export function AppointmentsView({
   const [status, setStatus] = useState<AppointmentStatus | "all">("all");
   const [selected, setSelected] = useState<AppointmentRow | null>(null);
   const [view, setView] = useState("calendar");
+  const [isMobile, setIsMobile] = useState(false);
 
-  // The calendar grid is unusable on a phone — default to the list view there.
-  // (Runs after mount to avoid an SSR/hydration mismatch; the user can still
-  // switch back to the calendar.)
+  // On phones, default to the list and swap the calendar grid for the
+  // touch-friendly day agenda. (After mount to avoid a hydration mismatch.)
   useEffect(() => {
-    if (window.matchMedia("(max-width: 767px)").matches) setView("list");
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    setIsMobile(mobile);
+    if (mobile) setView("list");
   }, []);
 
   const statusItems = useMemo<Record<string, string>>(() => {
@@ -115,6 +118,8 @@ export function AppointmentsView({
       <TabsContent value="calendar" className="space-y-3">
         {appointments.length === 0 ? (
           <EmptyState icon={CalendarDays} title={t("empty")} />
+        ) : isMobile ? (
+          <MobileDayAgenda appointments={filtered} onSelect={setSelected} />
         ) : (
           <>
             <StatusLegend
@@ -138,31 +143,27 @@ export function AppointmentsView({
                   <button
                     type="button"
                     onClick={() => setSelected(a)}
-                    className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-start transition-colors active:bg-muted/50"
+                    style={{ borderInlineStartColor: appointmentStatusHex[a.status] }}
+                    className="w-full rounded-xl border border-s-4 bg-card p-3.5 text-start shadow-sm transition-colors active:bg-muted/40"
                   >
-                    <Avatar size="sm">
-                      <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
-                        {a.clients?.name ? initials(a.clients.name) : "?"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium">
-                          {a.clients?.name ?? "—"}
-                        </span>
-                        <Badge className={cn("shrink-0", appointmentStatusStyle[a.status])}>
-                          {t(`status.${a.status}`)}
-                        </Badge>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span className="truncate">
-                          {a.treatment?.[`name_${locale}`] ?? "—"}
-                        </span>
-                        <span className="shrink-0 tabular-nums">
-                          {formatDateTime(a.scheduled_at, locale)}
-                        </span>
-                      </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="truncate font-semibold">
+                        {a.clients?.name ?? "—"}
+                      </span>
+                      <Badge className={cn("shrink-0", appointmentStatusStyle[a.status])}>
+                        {t(`status.${a.status}`)}
+                      </Badge>
                     </div>
+                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                      {a.treatment?.[`name_${locale}`] ?? "—"}
+                    </p>
+                    <p
+                      className="mt-1.5 flex items-center gap-1.5 text-xs font-medium tabular-nums"
+                      style={{ color: appointmentStatusHex[a.status] }}
+                    >
+                      <Clock className="size-3.5" />
+                      {formatDateTime(a.scheduled_at, locale)}
+                    </p>
                   </button>
                 </li>
               ))}
