@@ -38,7 +38,9 @@ import type {
   Treatment,
   TreatmentCourse,
 } from "@/types/database";
+import { getSessionStaff } from "@/lib/auth";
 import { EditProfileDialog } from "./edit-profile-dialog";
+import { DeleteClientButton } from "./delete-client-button";
 import { NoteForm } from "./note-form";
 import { ClientHandling } from "./client-handling";
 
@@ -224,6 +226,11 @@ export default async function ClientDetailPage({
   ).length;
   const nextPrep = nextAppt?.treatment?.prep_instructions ?? null;
 
+  // Deleting a client is destructive + admin-only — gate the affordance here
+  // (the server action enforces it too).
+  const staff = await getSessionStaff();
+  const isAdmin = staff?.role === "admin";
+
   return (
     <div className="space-y-6">
       <Button
@@ -246,6 +253,9 @@ export default async function ClientDetailPage({
           {tcl(`status.${client.status}`)}
         </Badge>
         <EditProfileDialog client={client} />
+        {isAdmin ? (
+          <DeleteClientButton id={client.id} name={displayName} />
+        ) : null}
       </PageHeader>
 
       <Tabs defaultValue="profile">

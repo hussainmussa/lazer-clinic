@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getSessionStaff } from "@/lib/auth";
 import type { ClientStatus, Locale } from "@/types/database";
 
 export interface ActionResult {
@@ -90,5 +92,35 @@ export async function addClientNote(
 
   if (error) return { error: error.message };
   revalidatePath(`/clients/${id}`);
+  return { id };
+}
+
+/**
+ * Permanently deletes a client and everything attached to them (conversations,
+ * messages, handoffs, appointments, treatment courses). Admin-only and
+ * irreversible. Uses the service-role client to remove rows across tables in
+ * dependency order, since there's no DB cascade.
+ */
+export async function deleteClient(id: string): Promise<ActionResult> {
+  const staff = await getSessionStaff();
+  if (!staff || staff.role !== "admin") return { error: "forbidden" };
+
+  const admin = createAdminClient();
+  const { data: convos } = await admin
+    .from("conversations")
+    .select("id")
+    .eq("client_id", id);
+  const convoIds = (convos ?? []).map((c) => c.id);
+  if (convoIds.length > 0) {
+    await admin.from("messages").delete().in("conversation_id", convoIds);
+    await admin.from("handoffs").delete().in("conversation_id", convoIds);
+  }
+  await admin.from("appointments").delete().eq("client_id", id);
+  await admin.from("treatment_courses").delete().eq("client_id", id);
+  await admin.from("conversations").delete().eq("client_id", id);
+
+  const { error } = await admin.from("clients").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/clients");
   return { id };
 }

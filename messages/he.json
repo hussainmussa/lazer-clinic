@@ -80,7 +80,16 @@
     "activeTreatments": "טיפולים פעילים",
     "activeTreatmentsHint": "זמינים להזמנה",
     "todaysSchedule": "לוח הזמנים של היום",
-    "noScheduleToday": "אין תורים מתוזמנים להיום."
+    "noScheduleToday": "אין תורים מתוזמנים להיום.",
+    "hlTitle": "העוזר החכם שלך בפעולה",
+    "hlAlwaysOn": "תמיד פעיל",
+    "hlAlwaysOnHint": "קובע תורים מסביב לשעון",
+    "hlLanguages": "שפות",
+    "hlLanguagesHint": "ערבית · עברית · אנגלית",
+    "hlReplies": "תגובות אוטומטיות",
+    "hlRepliesHint": "נענו על ידי העוזר",
+    "hlReminders": "תזכורות שנשלחו",
+    "hlRemindersHint": "פחות אי-הגעות"
   },
   "clients": {
     "title": "לקוחות",
@@ -137,7 +146,11 @@
     "preCare": "לפני התור הבא",
     "preCareNone": "אין עדיין תור קרוב. הוראות ההכנה יופיעו כאן לאחר קביעת תור.",
     "postCare": "טיפול לאחר",
-    "postCareBody": "מרחו SPF 50+ על האזור המטופל למשך כ-4 שבועות. הימנעו מסאונה, ממקלחות חמות ומפעילות מאומצת למשך 24–48 שעות. אדמומיות קלה לזמן קצר היא נורמלית."
+    "postCareBody": "מרחו SPF 50+ על האזור המטופל למשך כ-4 שבועות. הימנעו מסאונה, ממקלחות חמות ומפעילות מאומצת למשך 24–48 שעות. אדמומיות קלה לזמן קצר היא נורמלית.",
+    "deleteClient": "מחיקת לקוח",
+    "deleteConfirmTitle": "למחוק את הלקוח?",
+    "deleteConfirmBody": "פעולה זו תמחק לצמיתות את {name} ואת כל השיחות, ההודעות והתורים שלו. לא ניתן לבטל את הפעולה.",
+    "clientDeleted": "הלקוח נמחק"
   },
   "handling": {
     "title": "ניהול",
@@ -257,6 +270,7 @@
     "reschedule": "שינוי מועד",
     "empty": "אין תורים מתוזמנים.",
     "emptyList": "אין תורים שתואמים את הסינון.",
+    "noneOnDay": "אין תורים ביום זה.",
     "updated": "התור עודכן.",
     "columnClient": "לקוח",
     "columnTime": "שעה",
@@ -347,6 +361,8 @@
   "settings": {
     "title": "הגדרות",
     "subtitle": "ההעדפות שלכם",
+    "accountSection": "חשבון",
+    "accountDescription": "פרטי ההתחברות שלך.",
     "languageSection": "שפה",
     "languageDescription": "בחרו את השפה שתשמש בכל המערכת. הבחירה נשמרת בפרופיל שלכם.",
     "languageSaved": "השפה עודכנה.",

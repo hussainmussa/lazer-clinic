@@ -80,7 +80,16 @@
     "activeTreatments": "Active treatments",
     "activeTreatmentsHint": "Available to book",
     "todaysSchedule": "Today's schedule",
-    "noScheduleToday": "No appointments scheduled for today."
+    "noScheduleToday": "No appointments scheduled for today.",
+    "hlTitle": "Your AI assistant at work",
+    "hlAlwaysOn": "Always on",
+    "hlAlwaysOnHint": "Books appointments 24/7",
+    "hlLanguages": "Languages",
+    "hlLanguagesHint": "Arabic · Hebrew · English",
+    "hlReplies": "Auto-replies sent",
+    "hlRepliesHint": "Answered by the assistant",
+    "hlReminders": "Reminders sent",
+    "hlRemindersHint": "Fewer no-shows"
   },
   "clients": {
     "title": "Customers",
@@ -137,7 +146,11 @@
     "preCare": "Before next visit",
     "preCareNone": "No upcoming appointment yet. Pre-care instructions appear here once one is booked.",
     "postCare": "After-care",
-    "postCareBody": "Use SPF 50+ on the treated area for ~4 weeks. Avoid sauna, hot showers and intense exercise for 24–48 hours. Mild redness for a short time is normal."
+    "postCareBody": "Use SPF 50+ on the treated area for ~4 weeks. Avoid sauna, hot showers and intense exercise for 24–48 hours. Mild redness for a short time is normal.",
+    "deleteClient": "Delete client",
+    "deleteConfirmTitle": "Delete this client?",
+    "deleteConfirmBody": "This permanently deletes {name} and all their conversations, messages and appointments. This cannot be undone.",
+    "clientDeleted": "Client deleted"
   },
   "handling": {
     "title": "Handling",
@@ -257,6 +270,7 @@
     "reschedule": "Reschedule",
     "empty": "No appointments scheduled.",
     "emptyList": "No appointments match these filters.",
+    "noneOnDay": "No appointments on this day.",
     "updated": "Appointment updated.",
     "columnClient": "Customer",
     "columnTime": "Time",
@@ -347,6 +361,8 @@
   "settings": {
     "title": "Settings",
     "subtitle": "Your preferences",
+    "accountSection": "Account",
+    "accountDescription": "Your sign-in details.",
     "languageSection": "Language",
     "languageDescription": "Choose the language used across the CRM. This is saved to your profile.",
     "languageSaved": "Language updated.",
