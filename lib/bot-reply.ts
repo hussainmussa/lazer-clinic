@@ -363,7 +363,17 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       const t = treatments.find((x) => x.slug === treatment_slug);
       if (!t) return { ok: false, error: "unknown_treatment" };
       const sent = await sendTimeSlots(phone, prompt);
-      if (!sent.ok) return { ok: false, error: sent.error };
+      if (!sent.ok) {
+        // The tappable list needs an approved Content template, which the Twilio
+        // sandbox (and any not-yet-templated number) can't send. Fall back to
+        // collecting the time as plain text so booking still completes.
+        return {
+          ok: false,
+          interactive_unavailable: true,
+          instruction:
+            "The tappable time list couldn't be shown here. Ask the customer to reply with their preferred time in plain text (clinic hours Sun–Thu, 09:00–18:00), then continue the booking normally. Do NOT call offer_time_slots again in this conversation — collect the time as text.",
+        };
+      }
       interactive.sent = true;
       interactive.prompt = prompt;
       return { ok: true, offered: true };
