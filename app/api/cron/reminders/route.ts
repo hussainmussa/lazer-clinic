@@ -23,33 +23,54 @@ const LOCALE_TAG: Record<Locale, string> = {
   ar: "ar",
 };
 
-function whenLabel(lang: Locale, iso: string): string {
+function timeLabel(lang: Locale, iso: string): string {
   return new Intl.DateTimeFormat(LOCALE_TAG[lang], {
     timeZone: "Asia/Jerusalem",
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).format(new Date(iso));
 }
 
-function reminderText(lang: Locale, treatment: string, when: string): string {
-  if (lang === "he") {
-    return `💜 תזכורת מ-Silky Touch: יש לך תור ל${treatment} ב${when}. כדי לבטל כתבו "ביטול", או "שינוי" כדי לשנות מועד. נתראה!`;
+/** Which reminder is being sent — drives the relative "when" phrasing. */
+type ReminderKind = "48h" | "24h" | "2h";
+
+/** A friendly relative time: "in two days at 16:00" / "tomorrow at 16:00" /
+ *  "in two hours" (no clock time needed when it's imminent). */
+function relativeWhen(lang: Locale, kind: ReminderKind, iso: string): string {
+  if (kind === "2h") {
+    return lang === "he" ? "בעוד שעתיים" : lang === "ar" ? "بعد ساعتين" : "in two hours";
   }
-  if (lang === "ar") {
-    return `💜 تذكير من Silky Touch: عندك موعد ${treatment} يوم ${when}. إذا بدك تلغي اكتب "إلغاء"، أو "تغيير" لتغيير الموعد. منتظرينك!`;
+  const time = timeLabel(lang, iso);
+  if (kind === "24h") {
+    return lang === "he"
+      ? `מחר בשעה ${time}`
+      : lang === "ar"
+        ? `غدًا الساعة ${time}`
+        : `tomorrow at ${time}`;
   }
-  return `💜 Reminder from Silky Touch: you have a ${treatment} appointment on ${when}. Reply "cancel" to cancel or "reschedule" to change it. See you soon!`;
+  return lang === "he"
+    ? `בעוד יומיים בשעה ${time}`
+    : lang === "ar"
+      ? `بعد يومين الساعة ${time}`
+      : `in two days at ${time}`;
 }
 
-/** Pre-care line appended to the 24h reminder when the treatment has prep steps. */
+function reminderText(lang: Locale, treatment: string, when: string): string {
+  if (lang === "he") {
+    return `💜 תזכורת מ-Silky Touch:\nיש לך תור ל${treatment} ${when}. כדי לבטל כתבו "ביטול", או "שינוי" כדי לשנות מועד. נתראה!`;
+  }
+  if (lang === "ar") {
+    return `💜 تذكير من Silky Touch:\nعندك موعد ${treatment} ${when}. إذا بدك تلغي اكتب "إلغاء"، أو "تغيير" لتغيير الموعد. منتظرينك!`;
+  }
+  return `💜 Reminder from Silky Touch:\nYou have a ${treatment} appointment ${when}. Reply "cancel" to cancel or "reschedule" to change it. See you soon!`;
+}
+
+/** Pre-care block appended to the reminder when the treatment has prep steps. */
 function preCareText(lang: Locale, prep: string): string {
-  if (lang === "he") return `\n\nלהכנה לפני התור: ${prep}`;
-  if (lang === "ar") return `\n\nللتحضير قبل الموعد: ${prep}`;
-  return `\n\nTo prepare for your visit: ${prep}`;
+  if (lang === "he") return `\n\nלהכנה לפני התור:\n${prep}`;
+  if (lang === "ar") return `\n\nللتحضير قبل الموعد:\n${prep}`;
+  return `\n\nTo prepare for your visit:\n${prep}`;
 }
 
 /** Post-care message sent a little after the appointment ends. */
@@ -182,10 +203,10 @@ async function handle(req: NextRequest) {
     const lang = a.clients?.preferred_language ?? "en";
     const minsUntil = (new Date(a.scheduled_at).getTime() - now) / 60_000;
     const treatment = treatmentName(a, lang);
-    const when = whenLabel(lang, a.scheduled_at);
 
     // 48h reminder window: from two days out down to 24h before.
     if (minsUntil <= 48 * 60 && minsUntil > 24 * 60 && !a.reminder_48h_at) {
+      const when = relativeWhen(lang, "48h", a.scheduled_at);
       let msg = reminderText(lang, treatment, when);
       const prep = prepInstructions(a, lang);
       if (prep) msg += preCareText(lang, prep);
@@ -208,6 +229,7 @@ async function handle(req: NextRequest) {
 
     // 24h reminder window: from a day out down to 2h before.
     if (minsUntil <= 24 * 60 && minsUntil > 2 * 60 && !a.reminder_24h_at) {
+      const when = relativeWhen(lang, "24h", a.scheduled_at);
       let msg = reminderText(lang, treatment, when);
       const prep = prepInstructions(a, lang);
       if (prep) msg += preCareText(lang, prep);
@@ -230,6 +252,7 @@ async function handle(req: NextRequest) {
 
     // 2h reminder window: the last couple of hours before the appointment.
     if (minsUntil <= 2 * 60 && minsUntil > 0 && !a.reminder_2h_at) {
+      const when = relativeWhen(lang, "2h", a.scheduled_at);
       const res = await sendProactive(
         "REMINDER",
         lang,
