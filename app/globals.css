@@ -351,12 +351,23 @@
 .rbc-day-slot .rbc-event-label {
   display: none;
 }
+/* The library lays events out with `flex-flow: column wrap`, which splinters
+   short-event text into cramped narrow columns (the name becomes unreadable).
+   Force a single top-to-bottom column so the name + treatment stack cleanly. */
 .rbc-day-slot .rbc-event {
+  flex-flow: column nowrap !important;
   padding: 5px 9px;
 }
-/* Taller rows so a 30-minute booking comfortably fits name + treatment. */
+.rbc-day-slot .rbc-event-content {
+  line-height: 1.3;
+  height: auto;
+  overflow: hidden;
+}
+/* Taller rows so even a 30-minute booking is a comfortable, readable block.
+   !important because react-big-calendar's own stylesheet loads after this one
+   and would otherwise win with its short default height. The grid scrolls. */
 .rbc-timeslot-group {
-  min-height: 72px;
+  min-height: 84px !important;
 }
 
 /* Toolbar nav + view switchers as proper segmented controls (not loose buttons). */
