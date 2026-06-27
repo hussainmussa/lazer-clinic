@@ -249,7 +249,8 @@ function systemPrompt(
     "After a successful booking, confirm the exact date and time AND relay the preparation instructions returned by the tool, translated into the customer's language. Never invent preparation instructions — use only what the tool returns.",
     "CANCEL / RESCHEDULE — customers can manage their OWN bookings:",
     "• When they want to cancel or move an appointment, call list_my_appointments first. If they have exactly one upcoming appointment, act on that; if more than one, briefly ask which (by treatment/time).",
-    "• To cancel: call cancel_appointment with its id, then confirm it's cancelled and offer to rebook.",
+    "• To cancel ONE: call cancel_appointment with its id. To cancel EVERYTHING (they say 'all'/'كل'/'הכל'/cancel them all): call cancel_all_upcoming — do NOT loop cancel_appointment per id.",
+    "• ⚠️ NEVER tell the customer an appointment is cancelled unless the tool actually returned ok for it. cancel_all_upcoming returns the exact list it cancelled — confirm only those, by count. If a cancel returns an error or cancels nothing, say so and offer to connect them to the team — do NOT fake a confirmation. After cancelling, offer to rebook.",
     "• To reschedule: call list_my_appointments to get the appointment id, get the new day, call check_availability for it, then call reschedule_appointment with that id and the new datetime. If it returns slot_taken, that new time is busy — apologize and offer another. Confirm the new date/time once done.",
     "• ⚠️ CHANGING an existing appointment = reschedule_appointment ONLY. It MOVES the existing booking. NEVER call book_appointment to change a time — that creates a DUPLICATE and leaves the old appointment in place. If the customer already has an upcoming appointment and wants a different time/day, reschedule it; only use book_appointment for a genuinely NEW, additional appointment.",
     "• Only ever cancel or move the customer's own appointments — never anyone else's.",
@@ -653,6 +654,45 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
     },
   });
 
+  // "Cancel all my appointments" must be deterministic: one DB update covering
+  // every upcoming appointment, returning exactly what was cancelled — so the
+  // bot can't claim it cancelled things the LLM never actually touched (which
+  // is how two appointments once stayed booked after a "تم إلغاء" reply).
+  const cancelAllUpcoming = tool({
+    description:
+      "Cancel ALL of the customer's OWN upcoming appointments at once. Use when they say to cancel everything / all of them. Returns the appointments it actually cancelled — only confirm those.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const supabase = createAdminClient();
+      const { data, error } = await supabase
+        .from("appointments")
+        .update({ status: "cancelled" })
+        .eq("client_id", clientId)
+        .neq("status", "cancelled")
+        .gte("scheduled_at", new Date().toISOString())
+        .select("id, scheduled_at, treatment_id");
+      if (error) return { ok: false, error: error.message };
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jerusalem",
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const cancelled = (data ?? []).map((a) => {
+        const t = treatments.find((x) => x.id === a.treatment_id);
+        return {
+          id: a.id,
+          treatment: t ? localizedName(t, lang) : "treatment",
+          when: fmt.format(new Date(a.scheduled_at)),
+        };
+      });
+      return { ok: true, count: cancelled.length, cancelled };
+    },
+  });
+
   const rescheduleAppointment = tool({
     description:
       "Move one of the customer's OWN upcoming appointments to a new date/time (id from list_my_appointments). It verifies the new time is free first.",
@@ -811,6 +851,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
         book_appointment: bookAppointment,
         list_my_appointments: listMyAppointments,
         cancel_appointment: cancelAppointment,
+        cancel_all_upcoming: cancelAllUpcoming,
         reschedule_appointment: rescheduleAppointment,
         get_client_summary: getClientSummary,
         get_treatment_prep: getTreatmentPrep,
