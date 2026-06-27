@@ -343,3 +343,52 @@
   font-size: 1rem;
   margin-bottom: 0.15rem;
 }
+
+/* --- Readability pass: the client name is the hero of every event --- */
+/* react-big-calendar prints a "14:00 – 14:30" label that crowds out the name
+   in short slots. The slot position already encodes the time and the dialog
+   shows it exactly, so drop the label and give the name the whole block. */
+.rbc-day-slot .rbc-event-label {
+  display: none;
+}
+.rbc-day-slot .rbc-event {
+  padding: 5px 9px;
+}
+/* Taller rows so a 30-minute booking comfortably fits name + treatment. */
+.rbc-timeslot-group {
+  min-height: 72px;
+}
+
+/* Toolbar nav + view switchers as proper segmented controls (not loose buttons). */
+.rbc-toolbar .rbc-btn-group {
+  display: inline-flex;
+  gap: 0;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.rbc-toolbar .rbc-btn-group button {
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.36rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+.rbc-toolbar .rbc-btn-group button:hover {
+  background: color-mix(in oklch, var(--muted) 60%, transparent);
+  color: var(--foreground);
+}
+.rbc-toolbar .rbc-btn-group button.rbc-active,
+.rbc-toolbar .rbc-btn-group button.rbc-active:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.rbc-toolbar .rbc-btn-group button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}

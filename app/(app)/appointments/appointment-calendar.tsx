@@ -29,19 +29,19 @@ interface CalEvent extends Event {
   treatmentLabel: string;
 }
 
-/** Event body — customer name on top, treatment underneath. */
+/** Event body — the client name is the hero, treatment underneath. */
 function EventBlock({ event }: { event: CalEvent }) {
   return (
-    <div className="flex h-full flex-col justify-start overflow-hidden px-0.5 leading-tight">
+    <div className="flex h-full flex-col justify-start gap-px overflow-hidden leading-snug">
       <span
-        className="truncate text-[0.78rem] font-semibold"
+        className="truncate text-[0.82rem] font-semibold text-foreground"
         title={event.title as string}
       >
         {event.title as string}
       </span>
       {event.treatmentLabel ? (
         <span
-          className="truncate text-[0.68rem] opacity-90"
+          className="truncate text-[0.7rem] text-foreground/65"
           title={event.treatmentLabel}
         >
           {event.treatmentLabel}
