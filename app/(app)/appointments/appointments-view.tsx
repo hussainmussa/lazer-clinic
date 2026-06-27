@@ -204,6 +204,15 @@ function AppointmentList({
   locale: Locale;
   t: ReturnType<typeof useTranslations>;
 }) {
+  // For cancelled rows, who did it: a staff name, or the 'client' sentinel
+  // (cancelled via the WhatsApp bot) shown as a friendly label.
+  const cancelledBy = (a: AppointmentRow) =>
+    a.status === "cancelled" && a.cancelled_by
+      ? a.cancelled_by === "client"
+        ? t("cancelledByClient")
+        : a.cancelled_by
+      : null;
+
   return (
     <>
       {/* Mobile: tappable cards */}
@@ -234,6 +243,11 @@ function AppointmentList({
                 <Clock className="size-3.5" />
                 {formatDateTime(a.scheduled_at, locale)}
               </p>
+              {cancelledBy(a) ? (
+                <p className="mt-1 truncate text-xs text-muted-foreground">
+                  {t("cancelledBy", { who: cancelledBy(a)! })}
+                </p>
+              ) : null}
             </button>
           </li>
         ))}
@@ -277,6 +291,11 @@ function AppointmentList({
                   <Badge className={cn(appointmentStatusStyle[a.status])}>
                     {t(`status.${a.status}`)}
                   </Badge>
+                  {cancelledBy(a) ? (
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {t("cancelledBy", { who: cancelledBy(a)! })}
+                    </span>
+                  ) : null}
                 </TableCell>
               </TableRow>
             ))}

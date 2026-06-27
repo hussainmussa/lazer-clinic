@@ -282,6 +282,9 @@ export interface Database {
           postcare_at: string | null;
           /** Post-treatment wellbeing check-up send-timestamp (~2 days after). */
           wellbeing_at: string | null;
+          /** Who cancelled: a staff full_name, or 'client' (WhatsApp bot). */
+          cancelled_by: string | null;
+          cancelled_at: string | null;
         };
         Insert: {
           id?: string;
@@ -299,6 +302,8 @@ export interface Database {
           reminder_2h_at?: string | null;
           postcare_at?: string | null;
           wellbeing_at?: string | null;
+          cancelled_by?: string | null;
+          cancelled_at?: string | null;
         };
         Update: Partial<
           Database["public"]["Tables"]["appointments"]["Insert"]

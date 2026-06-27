@@ -285,7 +285,9 @@
       "cancelled": "ملغى",
       "no_show": "لم يحضر"
     },
-    "emptyCancelled": "لا توجد مواعيد ملغاة."
+    "emptyCancelled": "لا توجد مواعيد ملغاة.",
+    "cancelledBy": "ألغاه {who}",
+    "cancelledByClient": "العميل (واتساب)"
   },
   "treatments": {
     "title": "العلاجات",

@@ -646,7 +646,11 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       }
       const { error } = await supabase
         .from("appointments")
-        .update({ status: "cancelled" })
+        .update({
+          status: "cancelled",
+          cancelled_by: "client",
+          cancelled_at: new Date().toISOString(),
+        })
         .eq("id", appt.id)
         .eq("client_id", clientId);
       if (error) return { ok: false, error: error.message };
@@ -666,7 +670,11 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       const supabase = createAdminClient();
       const { data, error } = await supabase
         .from("appointments")
-        .update({ status: "cancelled" })
+        .update({
+          status: "cancelled",
+          cancelled_by: "client",
+          cancelled_at: new Date().toISOString(),
+        })
         .eq("client_id", clientId)
         .neq("status", "cancelled")
         .gte("scheduled_at", new Date().toISOString())

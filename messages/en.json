@@ -285,7 +285,9 @@
       "cancelled": "Cancelled",
       "no_show": "No-show"
     },
-    "emptyCancelled": "No cancelled appointments."
+    "emptyCancelled": "No cancelled appointments.",
+    "cancelledBy": "Cancelled by {who}",
+    "cancelledByClient": "Client (WhatsApp)"
   },
   "treatments": {
     "title": "Treatments",

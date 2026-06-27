@@ -285,7 +285,9 @@
       "cancelled": "בוטל",
       "no_show": "לא הגיע"
     },
-    "emptyCancelled": "אין תורים שבוטלו."
+    "emptyCancelled": "אין תורים שבוטלו.",
+    "cancelledBy": "בוטל ע״י {who}",
+    "cancelledByClient": "הלקוח/ה (וואטסאפ)"
   },
   "treatments": {
     "title": "טיפולים",

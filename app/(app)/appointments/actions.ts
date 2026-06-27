@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getSessionStaff } from "@/lib/auth";
 import type { AppointmentStatus } from "@/types/database";
 
 export interface ActionResult {
@@ -14,9 +15,26 @@ export async function updateAppointmentStatus(
   status: AppointmentStatus,
 ): Promise<ActionResult> {
   const supabase = await createClient();
+
+  // Record who cancelled (and when) so the Cancelled tab can show it; clear it
+  // again if the appointment is moved back out of the cancelled state.
+  const fields: {
+    status: AppointmentStatus;
+    cancelled_by?: string | null;
+    cancelled_at?: string | null;
+  } = { status };
+  if (status === "cancelled") {
+    const staff = await getSessionStaff();
+    fields.cancelled_by = staff?.full_name ?? "staff";
+    fields.cancelled_at = new Date().toISOString();
+  } else {
+    fields.cancelled_by = null;
+    fields.cancelled_at = null;
+  }
+
   const { error } = await supabase
     .from("appointments")
-    .update({ status })
+    .update(fields)
     .eq("id", id);
 
   if (error) return { error: error.message };
