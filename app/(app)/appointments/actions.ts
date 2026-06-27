@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionStaff } from "@/lib/auth";
+import { logNotification } from "@/lib/notifications";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 import {
   reminderText,
@@ -18,6 +20,7 @@ export interface ActionResult {
 }
 
 type ReminderApptRow = {
+  client_id: string;
   scheduled_at: string;
   clients: { phone: string | null; preferred_language: Locale | null } | null;
   treatment: {
@@ -42,7 +45,7 @@ export async function sendAppointmentReminder(
   const { data, error } = await supabase
     .from("appointments")
     .select(
-      "scheduled_at, clients(phone, preferred_language), treatment:treatments(name_en, name_he, name_ar, prep_instructions, prep_instructions_he, prep_instructions_ar)",
+      "client_id, scheduled_at, clients(phone, preferred_language), treatment:treatments(name_en, name_he, name_ar, prep_instructions, prep_instructions_he, prep_instructions_ar)",
     )
     .eq("id", id)
     .returns<ReminderApptRow[]>()
@@ -64,6 +67,13 @@ export async function sendAppointmentReminder(
   if (prep) msg += preCareText(lang, prep);
 
   const res = await sendWhatsAppMessage(phone, msg);
+  await logNotification(createAdminClient(), {
+    appointment_id: id,
+    client_id: data!.client_id,
+    type: "manual",
+    status: res.ok ? "sent" : "failed",
+    error: res.error,
+  });
   if (!res.ok) return { error: res.error ?? "send_failed" };
   return { id };
 }

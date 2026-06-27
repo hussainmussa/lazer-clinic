@@ -57,6 +57,7 @@ export type IconName =
   | "MessageSquare"
   | "Inbox"
   | "CalendarDays"
+  | "BellRing"
   | "Sparkles"
   | "ShieldCheck"
   | "Settings";
@@ -102,6 +103,13 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/appointments",
     labelKey: "appointments",
     icon: "CalendarDays",
+    section: "workspace",
+    resource: "appointments",
+  },
+  {
+    href: "/notifications",
+    labelKey: "notifications",
+    icon: "BellRing",
     section: "workspace",
     resource: "appointments",
   },

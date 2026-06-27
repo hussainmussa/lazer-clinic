@@ -46,7 +46,8 @@
     "sectionWorkspace": "Workspace",
     "sectionCatalog": "Catalog",
     "sectionAdmin": "Administration",
-    "conversations": "Chats"
+    "conversations": "Chats",
+    "notifications": "Reminders"
   },
   "auth": {
     "title": "Sign in",
@@ -427,5 +428,23 @@
     "title": "Chats",
     "subtitle": "Recent WhatsApp conversations",
     "empty": "No conversations yet"
+  },
+  "notifications": {
+    "title": "Reminders",
+    "subtitle": "Every reminder and notification sent to clients, with delivery status.",
+    "empty": "No notifications sent yet.",
+    "type": {
+      "reminder_48h": "2-day reminder",
+      "reminder_24h": "1-day reminder",
+      "reminder_2h": "2-hour reminder",
+      "postcare": "Post-care",
+      "wellbeing": "Wellbeing check",
+      "rebook": "Rebook nudge",
+      "manual": "Manual reminder"
+    },
+    "status": {
+      "sent": "Sent",
+      "failed": "Failed"
+    }
   }
 }

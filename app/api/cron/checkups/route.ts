@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp";
+import { logNotification } from "@/lib/notifications";
 import type { Locale } from "@/types/database";
 
 // Node runtime (service-role client) + always dynamic (no caching).
@@ -149,6 +150,12 @@ async function handle(req: NextRequest) {
         .update({ last_nudge_at: new Date(now).toISOString() })
         .eq("id", c.id);
     }
+    await logNotification(supabase, {
+      client_id: c.client_id,
+      type: "rebook",
+      status: res.ok ? "sent" : "failed",
+      error: res.error,
+    });
     sent.push({ course: c.id, ok: res.ok, error: res.error });
   }
 

@@ -46,7 +46,8 @@
     "sectionWorkspace": "مساحة العمل",
     "sectionCatalog": "الكتالوج",
     "sectionAdmin": "الإدارة",
-    "conversations": "المحادثات"
+    "conversations": "المحادثات",
+    "notifications": "التذكيرات"
   },
   "auth": {
     "title": "تسجيل الدخول",
@@ -427,5 +428,23 @@
     "title": "المحادثات",
     "subtitle": "آخر محادثات واتساب",
     "empty": "لا توجد محادثات بعد"
+  },
+  "notifications": {
+    "title": "التذكيرات",
+    "subtitle": "كل تذكير وإشعار أُرسل للعملاء، مع حالة التسليم.",
+    "empty": "لم تُرسل أي إشعارات بعد.",
+    "type": {
+      "reminder_48h": "تذكير قبل يومين",
+      "reminder_24h": "تذكير قبل يوم",
+      "reminder_2h": "تذكير قبل ساعتين",
+      "postcare": "بعد العلاج",
+      "wellbeing": "متابعة الحالة",
+      "rebook": "تذكير بإعادة الحجز",
+      "manual": "تذكير يدوي"
+    },
+    "status": {
+      "sent": "أُرسل",
+      "failed": "فشل"
+    }
   }
 }

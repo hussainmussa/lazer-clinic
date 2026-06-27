@@ -46,7 +46,8 @@
     "sectionWorkspace": "סביבת עבודה",
     "sectionCatalog": "קטלוג",
     "sectionAdmin": "ניהול",
-    "conversations": "צ׳אטים"
+    "conversations": "צ׳אטים",
+    "notifications": "תזכורות"
   },
   "auth": {
     "title": "כניסה",
@@ -427,5 +428,23 @@
     "title": "צ׳אטים",
     "subtitle": "שיחות וואטסאפ אחרונות",
     "empty": "אין שיחות עדיין"
+  },
+  "notifications": {
+    "title": "תזכורות",
+    "subtitle": "כל תזכורת והודעה שנשלחה ללקוחות, עם סטטוס מסירה.",
+    "empty": "עדיין לא נשלחו הודעות.",
+    "type": {
+      "reminder_48h": "תזכורת יומיים",
+      "reminder_24h": "תזכורת יום",
+      "reminder_2h": "תזכורת שעתיים",
+      "postcare": "טיפול לאחר",
+      "wellbeing": "בדיקת שלום",
+      "rebook": "תזכורת חידוש",
+      "manual": "תזכורת ידנית"
+    },
+    "status": {
+      "sent": "נשלח",
+      "failed": "נכשל"
+    }
   }
 }

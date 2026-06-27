@@ -323,6 +323,32 @@ export interface Database {
           },
         ];
       };
+      notifications: {
+        Row: {
+          id: string;
+          appointment_id: string | null;
+          client_id: string | null;
+          type: string;
+          channel: string;
+          status: string;
+          error: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          appointment_id?: string | null;
+          client_id?: string | null;
+          type: string;
+          channel?: string;
+          status: string;
+          error?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["notifications"]["Insert"]
+        >;
+        Relationships: [];
+      };
       clinic_hours: {
         Row: {
           weekday: number; // 0 = Sunday … 6 = Saturday

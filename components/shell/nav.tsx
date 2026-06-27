@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
+  BellRing,
   CalendarDays,
   Inbox,
   LayoutDashboard,
@@ -29,6 +30,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   MessageSquare,
   Inbox,
   CalendarDays,
+  BellRing,
   Sparkles,
   ShieldCheck,
   Settings,

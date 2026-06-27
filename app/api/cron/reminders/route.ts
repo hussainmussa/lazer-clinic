@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp";
 import { relativeWhen, reminderText, preCareText } from "@/lib/reminders";
+import { logNotification } from "@/lib/notifications";
 import type { Locale } from "@/types/database";
 
 // Node runtime (service-role client) + always dynamic (no caching).
@@ -44,6 +45,7 @@ function wellbeingText(lang: Locale, treatment: string): string {
 
 type ApptRow = {
   id: string;
+  client_id: string;
   scheduled_at: string;
   duration_min: number;
   reminder_48h_at: string | null;
@@ -125,7 +127,7 @@ async function handle(req: NextRequest) {
   const supabase = createAdminClient();
   const now = Date.now();
   const select =
-    "id, scheduled_at, duration_min, reminder_48h_at, reminder_24h_at, reminder_2h_at, postcare_at, wellbeing_at, clients(phone, preferred_language), treatments(name_en, name_he, name_ar, prep_instructions, prep_instructions_he, prep_instructions_ar)";
+    "id, client_id, scheduled_at, duration_min, reminder_48h_at, reminder_24h_at, reminder_2h_at, postcare_at, wellbeing_at, clients(phone, preferred_language), treatments(name_en, name_he, name_ar, prep_instructions, prep_instructions_he, prep_instructions_ar)";
   const sent: { id: string; type: string; ok: boolean; error?: string }[] = [];
 
   // --- Upcoming: 24h + 2h reminders (catch-up; column guard prevents repeats) ---
@@ -169,6 +171,13 @@ async function handle(req: NextRequest) {
           .update({ reminder_48h_at: new Date(now).toISOString() })
           .eq("id", a.id);
       }
+      await logNotification(supabase, {
+        appointment_id: a.id,
+        client_id: a.client_id,
+        type: "reminder_48h",
+        status: res.ok ? "sent" : "failed",
+        error: res.error,
+      });
       sent.push({ id: a.id, type: "48h", ok: res.ok, error: res.error });
       continue;
     }
@@ -192,6 +201,13 @@ async function handle(req: NextRequest) {
           .update({ reminder_24h_at: new Date(now).toISOString() })
           .eq("id", a.id);
       }
+      await logNotification(supabase, {
+        appointment_id: a.id,
+        client_id: a.client_id,
+        type: "reminder_24h",
+        status: res.ok ? "sent" : "failed",
+        error: res.error,
+      });
       sent.push({ id: a.id, type: "24h", ok: res.ok, error: res.error });
       continue;
     }
@@ -212,6 +228,13 @@ async function handle(req: NextRequest) {
           .update({ reminder_2h_at: new Date(now).toISOString() })
           .eq("id", a.id);
       }
+      await logNotification(supabase, {
+        appointment_id: a.id,
+        client_id: a.client_id,
+        type: "reminder_2h",
+        status: res.ok ? "sent" : "failed",
+        error: res.error,
+      });
       sent.push({ id: a.id, type: "2h", ok: res.ok, error: res.error });
     }
   }
@@ -251,6 +274,13 @@ async function handle(req: NextRequest) {
           .update({ postcare_at: new Date(now).toISOString() })
           .eq("id", a.id);
       }
+      await logNotification(supabase, {
+        appointment_id: a.id,
+        client_id: a.client_id,
+        type: "postcare",
+        status: res.ok ? "sent" : "failed",
+        error: res.error,
+      });
       sent.push({ id: a.id, type: "aftercare", ok: res.ok, error: res.error });
     }
 
@@ -269,6 +299,13 @@ async function handle(req: NextRequest) {
           .update({ wellbeing_at: new Date(now).toISOString() })
           .eq("id", a.id);
       }
+      await logNotification(supabase, {
+        appointment_id: a.id,
+        client_id: a.client_id,
+        type: "wellbeing",
+        status: res.ok ? "sent" : "failed",
+        error: res.error,
+      });
       sent.push({ id: a.id, type: "wellbeing", ok: res.ok, error: res.error });
     }
   }
