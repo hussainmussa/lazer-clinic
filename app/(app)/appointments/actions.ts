@@ -3,11 +3,69 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionStaff } from "@/lib/auth";
-import type { AppointmentStatus } from "@/types/database";
+import { sendWhatsAppMessage } from "@/lib/whatsapp";
+import {
+  reminderText,
+  preCareText,
+  whenPhrase,
+  localizedPrep,
+} from "@/lib/reminders";
+import type { AppointmentStatus, Locale } from "@/types/database";
 
 export interface ActionResult {
   error?: string;
   id?: string;
+}
+
+type ReminderApptRow = {
+  scheduled_at: string;
+  clients: { phone: string | null; preferred_language: Locale | null } | null;
+  treatment: {
+    name_en: string;
+    name_he: string;
+    name_ar: string;
+    prep_instructions: string | null;
+    prep_instructions_he: string | null;
+    prep_instructions_ar: string | null;
+  } | null;
+};
+
+/**
+ * Manually send the appointment reminder to the client now (the same wording the
+ * cron uses). Free-form, so it only reaches a client inside WhatsApp's 24h window
+ * until approved templates are wired up — returns the Twilio error otherwise.
+ */
+export async function sendAppointmentReminder(
+  id: string,
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("appointments")
+    .select(
+      "scheduled_at, clients(phone, preferred_language), treatment:treatments(name_en, name_he, name_ar, prep_instructions, prep_instructions_he, prep_instructions_ar)",
+    )
+    .eq("id", id)
+    .returns<ReminderApptRow[]>()
+    .maybeSingle();
+
+  if (error) return { error: error.message };
+  const phone = data?.clients?.phone;
+  if (!phone) return { error: "no_phone" };
+
+  const lang: Locale = data!.clients?.preferred_language ?? "en";
+  const t = data!.treatment;
+  const treatment = t ? (t[`name_${lang}`] ?? t.name_en) : "appointment";
+  let msg = reminderText(lang, treatment, whenPhrase(lang, data!.scheduled_at));
+  const prep = localizedPrep(lang, {
+    base: t?.prep_instructions ?? null,
+    he: t?.prep_instructions_he ?? null,
+    ar: t?.prep_instructions_ar ?? null,
+  });
+  if (prep) msg += preCareText(lang, prep);
+
+  const res = await sendWhatsAppMessage(phone, msg);
+  if (!res.ok) return { error: res.error ?? "send_failed" };
+  return { id };
 }
 
 export async function updateAppointmentStatus(

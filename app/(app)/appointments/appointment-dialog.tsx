@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
+  BellRing,
   CalendarClock,
+  ChevronRight,
   Clock,
   Loader2,
   Sparkles,
@@ -28,7 +31,11 @@ import { formatDateTime, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AppointmentStatus, Locale } from "@/types/database";
 import type { AppointmentRow } from "./page";
-import { rescheduleAppointment, updateAppointmentStatus } from "./actions";
+import {
+  rescheduleAppointment,
+  sendAppointmentReminder,
+  updateAppointmentStatus,
+} from "./actions";
 import { translateNote } from "@/app/actions/translate";
 
 // Cache translated notes across opens so we don't re-hit the API. Keyed by
@@ -120,6 +127,17 @@ export function AppointmentDialog({
     });
   }
 
+  function runReminder() {
+    startTransition(async () => {
+      const result = await sendAppointmentReminder(appointment!.id);
+      if (result.error) {
+        toast.error(t("reminderFailed"));
+        return;
+      }
+      toast.success(t("reminderSent"));
+    });
+  }
+
   function runReschedule() {
     if (!when) return;
     startTransition(async () => {
@@ -141,24 +159,32 @@ export function AppointmentDialog({
           <DialogTitle>{t("details")}</DialogTitle>
         </DialogHeader>
 
-        {/* Client identity header */}
-        <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3">
-          <Avatar size="lg">
-            <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
-              {appointment.clients?.name ? initials(clientName) : "?"}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">{clientName}</p>
-            {appointment.clients?.phone ? (
-              <p
-                dir="ltr"
-                className="truncate text-start text-xs text-muted-foreground"
-              >
-                {appointment.clients.phone}
+        {/* Client identity header — tap the client to open their page. */}
+        <div className="flex items-center gap-2 rounded-xl border bg-muted/40 p-2">
+          <Link
+            href={`/clients/${appointment.client_id}`}
+            className="group flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 transition-colors hover:bg-muted"
+          >
+            <Avatar size="lg">
+              <AvatarFallback className="bg-gradient-to-br from-brand/20 to-brand-2/20 font-semibold text-foreground">
+                {appointment.clients?.name ? initials(clientName) : "?"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium group-hover:underline">
+                {clientName}
               </p>
-            ) : null}
-          </div>
+              {appointment.clients?.phone ? (
+                <p
+                  dir="ltr"
+                  className="truncate text-start text-xs text-muted-foreground"
+                >
+                  {appointment.clients.phone}
+                </p>
+              ) : null}
+            </div>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+          </Link>
           <Badge className={cn("shrink-0", appointmentStatusStyle[status])}>
             {t(`status.${status}`)}
           </Badge>
@@ -204,26 +230,43 @@ export function AppointmentDialog({
           ) : null}
         </dl>
 
+        {status === "booked" || status === "confirmed" ? (
+          <div className="border-t pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={runReminder}
+              disabled={pending}
+            >
+              <BellRing className="size-4" />
+              {t("sendReminder")}
+            </Button>
+          </div>
+        ) : null}
+
         {!isClosed ? (
           <div className="grid gap-2 border-t pt-4">
             <Label htmlFor="reschedule-at">{t("reschedule")}</Label>
-            <div className="flex gap-2">
-              <Input
-                id="reschedule-at"
-                type="datetime-local"
-                value={when}
-                onChange={(e) => setWhen(e.target.value)}
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={runReschedule}
-                disabled={pending}
-              >
-                {t("reschedule")}
-              </Button>
-            </div>
+            {/* datetime-local stays LTR (clock/calendar are LTR by nature) and
+                the button sits full-width below, so it's easy to use in RTL. */}
+            <Input
+              id="reschedule-at"
+              type="datetime-local"
+              dir="ltr"
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
+              className="w-full"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={runReschedule}
+              disabled={pending}
+            >
+              {t("reschedule")}
+            </Button>
           </div>
         ) : null}
 

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp";
+import { relativeWhen, reminderText, preCareText } from "@/lib/reminders";
 import type { Locale } from "@/types/database";
 
 // Node runtime (service-role client) + always dynamic (no caching).
@@ -17,61 +18,6 @@ export const dynamic = "force-dynamic";
  * Protect with CRON_SECRET (Bearer header — Vercel Cron sends it automatically
  * when CRON_SECRET is set — or ?secret=). 401 if unset/mismatch.
  */
-const LOCALE_TAG: Record<Locale, string> = {
-  en: "en-GB",
-  he: "he-IL",
-  ar: "ar",
-};
-
-function timeLabel(lang: Locale, iso: string): string {
-  return new Intl.DateTimeFormat(LOCALE_TAG[lang], {
-    timeZone: "Asia/Jerusalem",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(iso));
-}
-
-/** Which reminder is being sent — drives the relative "when" phrasing. */
-type ReminderKind = "48h" | "24h" | "2h";
-
-/** A friendly relative time: "in two days at 16:00" / "tomorrow at 16:00" /
- *  "in two hours" (no clock time needed when it's imminent). */
-function relativeWhen(lang: Locale, kind: ReminderKind, iso: string): string {
-  if (kind === "2h") {
-    return lang === "he" ? "בעוד שעתיים" : lang === "ar" ? "بعد ساعتين" : "in two hours";
-  }
-  const time = timeLabel(lang, iso);
-  if (kind === "24h") {
-    return lang === "he"
-      ? `מחר בשעה ${time}`
-      : lang === "ar"
-        ? `غدًا الساعة ${time}`
-        : `tomorrow at ${time}`;
-  }
-  return lang === "he"
-    ? `בעוד יומיים בשעה ${time}`
-    : lang === "ar"
-      ? `بعد يومين الساعة ${time}`
-      : `in two days at ${time}`;
-}
-
-function reminderText(lang: Locale, treatment: string, when: string): string {
-  if (lang === "he") {
-    return `💜 תזכורת מ-Silky Touch:\nיש לך תור ל${treatment} ${when}. כדי לבטל כתבו "ביטול", או "שינוי" כדי לשנות מועד. נתראה!`;
-  }
-  if (lang === "ar") {
-    return `💜 تذكير من Silky Touch:\nعندك موعد ${treatment} ${when}. إذا بدك تلغي اكتب "إلغاء"، أو "تغيير" لتغيير الموعد. منتظرينك!`;
-  }
-  return `💜 Reminder from Silky Touch:\nYou have a ${treatment} appointment ${when}. Reply "cancel" to cancel or "reschedule" to change it. See you soon!`;
-}
-
-/** Pre-care block appended to the reminder when the treatment has prep steps. */
-function preCareText(lang: Locale, prep: string): string {
-  if (lang === "he") return `\n\nלהכנה לפני התור:\n${prep}`;
-  if (lang === "ar") return `\n\nللتحضير قبل الموعد:\n${prep}`;
-  return `\n\nTo prepare for your visit:\n${prep}`;
-}
 
 /** Post-care message sent a little after the appointment ends. */
 function aftercareText(lang: Locale, treatment: string): string {

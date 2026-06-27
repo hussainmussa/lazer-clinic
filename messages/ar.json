@@ -287,7 +287,10 @@
     },
     "emptyCancelled": "لا توجد مواعيد ملغاة.",
     "cancelledBy": "ألغاه {who}",
-    "cancelledByClient": "العميل (واتساب)"
+    "cancelledByClient": "العميل (واتساب)",
+    "sendReminder": "إرسال تذكير",
+    "reminderSent": "تم إرسال التذكير",
+    "reminderFailed": "تعذّر الإرسال — قد يكون العميل خارج نافذة 24 ساعة في واتساب."
   },
   "treatments": {
     "title": "العلاجات",

@@ -287,7 +287,10 @@
     },
     "emptyCancelled": "אין תורים שבוטלו.",
     "cancelledBy": "בוטל ע״י {who}",
-    "cancelledByClient": "הלקוח/ה (וואטסאפ)"
+    "cancelledByClient": "הלקוח/ה (וואטסאפ)",
+    "sendReminder": "שליחת תזכורת",
+    "reminderSent": "התזכורת נשלחה",
+    "reminderFailed": "השליחה נכשלה — ייתכן שהלקוח/ה מחוץ לחלון 24 השעות של וואטסאפ."
   },
   "treatments": {
     "title": "טיפולים",

@@ -287,7 +287,10 @@
     },
     "emptyCancelled": "No cancelled appointments.",
     "cancelledBy": "Cancelled by {who}",
-    "cancelledByClient": "Client (WhatsApp)"
+    "cancelledByClient": "Client (WhatsApp)",
+    "sendReminder": "Send reminder",
+    "reminderSent": "Reminder sent",
+    "reminderFailed": "Couldn’t send — the client may be outside WhatsApp’s 24-hour window."
   },
   "treatments": {
     "title": "Treatments",
