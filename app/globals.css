@@ -358,6 +358,13 @@
   flex-flow: column nowrap !important;
   padding: 5px 9px;
 }
+/* Short slots (15–20 min) are tiny — trim vertical padding so the single name
+   line isn't clipped. */
+.rbc-day-slot .rbc-event.rbc-event--compact {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  justify-content: center;
+}
 .rbc-day-slot .rbc-event-content {
   line-height: 1.3;
   height: auto;

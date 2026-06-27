@@ -8,11 +8,14 @@ import {
   Views,
   type Event,
   type View,
+  type ToolbarProps,
 } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay } from "date-fns";
 import { enUS, he, ar } from "date-fns/locale";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { appointmentStatusHex } from "@/lib/status-styles";
+import { cn } from "@/lib/utils";
 import type { Locale } from "@/types/database";
 import type { AppointmentRow } from "./page";
 
@@ -29,15 +32,30 @@ interface CalEvent extends Event {
   treatmentLabel: string;
 }
 
-/** Event body — the client name is the hero, treatment underneath. */
+/** Event body. Short slots (15–20 min) have no room for two lines, so they show
+ *  just the client name on one centered line rather than clipping both. Longer
+ *  slots get the name as the hero with the treatment underneath. */
 function EventBlock({ event }: { event: CalEvent }) {
+  const short = (event.resource.duration_min ?? 30) < 30;
+  const name = event.title as string;
+
+  if (short) {
+    return (
+      <div className="flex h-full items-center overflow-hidden">
+        <span className="truncate text-[0.78rem] font-semibold text-foreground" title={name}>
+          {name}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col justify-start gap-px overflow-hidden leading-snug">
       <span
         className="truncate text-[0.82rem] font-semibold text-foreground"
-        title={event.title as string}
+        title={name}
       >
-        {event.title as string}
+        {name}
       </span>
       {event.treatmentLabel ? (
         <span
@@ -47,6 +65,75 @@ function EventBlock({ event }: { event: CalEvent }) {
           {event.treatmentLabel}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/** Custom toolbar: a centered range label, chevron prev/next + Today on one
+ *  side, and a segmented day/week/month switcher on the other. Replaces
+ *  react-big-calendar's plain text buttons. */
+function CalendarToolbar({
+  label,
+  view,
+  views,
+  onView,
+  onNavigate,
+}: ToolbarProps<CalEvent>) {
+  const t = useTranslations("appointments.calendar");
+  const viewList = (Array.isArray(views) ? views : Object.keys(views)) as View[];
+
+  return (
+    <div className="mb-3 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+      {/* Navigation: prev · today · next */}
+      <div className="inline-flex items-center gap-0.5 rounded-xl border bg-card p-1 shadow-sm">
+        <button
+          type="button"
+          onClick={() => onNavigate("PREV")}
+          aria-label={t("previous")}
+          className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <ChevronLeft className="size-4 rtl:rotate-180" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate("TODAY")}
+          className="rounded-lg px-3 py-1 text-sm font-medium transition-colors hover:bg-muted"
+        >
+          {t("today")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate("NEXT")}
+          aria-label={t("next")}
+          className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <ChevronRight className="size-4 rtl:rotate-180" />
+        </button>
+      </div>
+
+      {/* Range label */}
+      <span className="order-first font-heading text-base font-semibold sm:order-none">
+        {label}
+      </span>
+
+      {/* View switcher */}
+      <div className="inline-flex items-center gap-0.5 rounded-xl border bg-card p-1 shadow-sm">
+        {viewList.map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => onView(v)}
+            className={cn(
+              "rounded-lg px-3 py-1 text-sm font-medium transition-colors",
+              view === v
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            {t(v)}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -127,7 +214,7 @@ export function AppointmentCalendar({
         culture={locale}
         rtl={locale !== "en"}
         events={events}
-        components={{ event: EventBlock }}
+        components={{ event: EventBlock, toolbar: CalendarToolbar }}
         messages={messages}
         startAccessor="start"
         endAccessor="end"
@@ -140,7 +227,9 @@ export function AppointmentCalendar({
         onSelectEvent={(event) => onSelect(event.resource)}
         eventPropGetter={(event) => {
           const color = appointmentStatusHex[event.resource.status];
+          const short = (event.resource.duration_min ?? 30) < 30;
           return {
+            className: short ? "rbc-event--compact" : undefined,
             style: {
               // Soft pastel tint + a solid accent bar on the leading edge.
               backgroundColor: `${color}24`,
