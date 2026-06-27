@@ -284,7 +284,8 @@
       "completed": "مكتمل",
       "cancelled": "ملغى",
       "no_show": "لم يحضر"
-    }
+    },
+    "emptyCancelled": "لا توجد مواعيد ملغاة."
   },
   "treatments": {
     "title": "العلاجات",

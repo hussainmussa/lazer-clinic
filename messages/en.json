@@ -284,7 +284,8 @@
       "completed": "Completed",
       "cancelled": "Cancelled",
       "no_show": "No-show"
-    }
+    },
+    "emptyCancelled": "No cancelled appointments."
   },
   "treatments": {
     "title": "Treatments",

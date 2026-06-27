@@ -140,15 +140,12 @@ export function AppointmentCalendar({
         onSelectEvent={(event) => onSelect(event.resource)}
         eventPropGetter={(event) => {
           const color = appointmentStatusHex[event.resource.status];
-          const cancelled = event.resource.status === "cancelled";
           return {
             style: {
               // Soft pastel tint + a solid accent bar on the leading edge.
               backgroundColor: `${color}24`,
               borderInlineStart: `3px solid ${color}`,
               color: "var(--foreground)",
-              opacity: cancelled ? 0.6 : 1,
-              textDecoration: cancelled ? "line-through" : undefined,
             },
           };
         }}

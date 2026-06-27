@@ -284,7 +284,8 @@
       "completed": "הושלם",
       "cancelled": "בוטל",
       "no_show": "לא הגיע"
-    }
+    },
+    "emptyCancelled": "אין תורים שבוטלו."
   },
   "treatments": {
     "title": "טיפולים",
