@@ -262,9 +262,8 @@ export default function WelcomePageAr() {
             </div>
           </div>
           <div className="legal">
-            © {year} Silky Touch by Haia · עומר דבאח היא · عيادة ليزر وتجميل · دير الأسد، إسرائيل
-            {" · "}
-            <a href="https://app.silkytouchbyhaia.com" style={{ color: "var(--rose)", textDecoration: "underline" }}>دخول الموظفين</a>
+            <span>© {year} Silky Touch by Haia · עומר דבאח היא · عيادة ليزر وتجميل · دير الأسد، إسرائيل</span>
+            <a className="lp-staff" href="https://app.silkytouchbyhaia.com">دخول الموظفين ←</a>
           </div>
         </div>
       </footer>

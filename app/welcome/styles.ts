@@ -27,7 +27,7 @@ export const CSS = `
 /* nav */
 .lp-nav{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.82);backdrop-filter:saturate(160%) blur(12px);border-bottom:1px solid var(--line);}
 .lp-nav .wrap{display:flex;align-items:center;justify-content:space-between;height:66px;}
-.lp-brand{display:flex;align-items:baseline;gap:.45ch;font-family:var(--font-lp-display),sans-serif;font-weight:800;font-size:19px;letter-spacing:-.02em;}
+.lp-brand{display:flex;align-items:baseline;gap:.45ch;font-family:var(--font-lp-display),sans-serif;font-weight:800;font-size:19px;letter-spacing:-.02em;white-space:nowrap;}
 .lp-brand i{color:var(--rose);font-style:normal;}
 .lp-links{display:flex;align-items:center;gap:30px;}
 .lp-links a{font-size:14.5px;color:var(--muted);font-weight:500;transition:color .2s;}
@@ -112,7 +112,9 @@ export const CSS = `
 .lp-foot h4{font-family:var(--font-lp-display);font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink);margin:0 0 14px;}
 .lp-foot ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:14.5px;color:var(--muted);}
 .lp-foot ul a:hover{color:var(--rose);}
-.lp-foot .legal{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);}
+.lp-foot .legal{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;}
+.lp-staff{display:inline-flex;align-items:center;gap:.4ch;font-family:var(--font-lp-display),sans-serif;font-weight:600;font-size:13px;color:var(--rose);border:1px solid var(--line);border-radius:999px;padding:8px 16px;white-space:nowrap;transition:border-color .2s,background .2s;}
+.lp-staff:hover{border-color:var(--rose);background:var(--rose-soft);}
 
 .lp a:focus-visible,.lp summary:focus-visible{outline:2px solid var(--rose);outline-offset:3px;border-radius:8px;}
 
@@ -122,7 +124,7 @@ export const CSS = `
 }
 @media(max-width:620px){
   .lp-links{display:none;}
-  .lp-nav-book{display:none;}
+  .lp-nav .lp-nav-book{display:none;}
   .lp-values,.lp-grid,.lp-foot .grid{grid-template-columns:1fr;}
   .lp-sec{padding:64px 0;}
   .lp-cta .box{padding:48px 22px;}

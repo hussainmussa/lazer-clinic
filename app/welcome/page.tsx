@@ -247,9 +247,8 @@ export default function WelcomePage() {
             </div>
           </div>
           <div className="legal">
-            © {year} Silky Touch by Haia — עומר דבאח היא · Laser &amp; Aesthetic Clinic · Deir al-Asad, Israel
-            {" · "}
-            <a href="https://app.silkytouchbyhaia.com" style={{ color: "var(--rose)", textDecoration: "underline" }}>Staff login</a>
+            <span>© {year} Silky Touch by Haia — עומר דבאח היא · Laser &amp; Aesthetic Clinic · Deir al-Asad, Israel</span>
+            <a className="lp-staff" href="https://app.silkytouchbyhaia.com">Staff login →</a>
           </div>
         </div>
       </footer>
