@@ -45,6 +45,6 @@ approved, then swap. On approval:
 | `silky_reminder2_en` → `WHATSAPP_REMINDER_CONTENT_SID_EN` | `HX1055ad1111928f7b7855e75d79afe226` |
 | `silky_reminder2_he` → `WHATSAPP_REMINDER_CONTENT_SID_HE` | `HX75ae7fb0311b25499e60ca274581d8a6` |
 | `silky_reminder2_ar` → `WHATSAPP_REMINDER_CONTENT_SID_AR` | `HXa9a3c40b20a3515c03287986dbd04c6b` |
-| `silky_prep_en` → `WHATSAPP_PREP_CONTENT_SID_EN` | `HX637b42095c357b98dc7c22808fae1678` |
-| `silky_prep_he` → `WHATSAPP_PREP_CONTENT_SID_HE` | `HX4fe810517654c7d76d0fa9992aa648b9` |
-| `silky_prep_ar` → `WHATSAPP_PREP_CONTENT_SID_AR` | `HX4649c9233b823db404ba1eba4ed0e798` |
+| `silky_prep_en` → `WHATSAPP_PREP_CONTENT_SID_EN` | `HX628c5f9af6812cc2446644fbbe286c73 (prep2 — first set REJECTED: variable at end)` |
+| `silky_prep_he` → `WHATSAPP_PREP_CONTENT_SID_HE` | `HX51e0ac9df4b885db5aad8dc3ec00fdf5 (prep2)` |
+| `silky_prep_ar` → `WHATSAPP_PREP_CONTENT_SID_AR` | `HXe3c45a44aaf863e80832f492cdc33d5a (prep2)` |

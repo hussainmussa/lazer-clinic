@@ -91,9 +91,11 @@ export function preCareText(lang: Locale, prep: string): string {
  *  when the reminder went out as an approved template (which can't carry prep).
  *  Matches the prep template body (variables {{1}} = treatment, {{2}} = prep). */
 export function prepMessage(lang: Locale, treatment: string, prep: string): string {
-  if (lang === "he") return `💜 Silky Touch — להכנה לקראת תור ${treatment}:\n${prep}`;
-  if (lang === "ar") return `💜 Silky Touch — للتحضير لموعد ${treatment}:\n${prep}`;
-  return `💜 Silky Touch — to prepare for your ${treatment} appointment:\n${prep}`;
+  if (lang === "he")
+    return `💜 Silky Touch — להכנה לקראת תור ${treatment}:\n${prep}\n\nשאלות? פשוט השב/י כאן 🙏`;
+  if (lang === "ar")
+    return `💜 Silky Touch — للتحضير لموعد ${treatment}:\n${prep}\n\nأي سؤال؟ راسلنا هنا 🙏`;
+  return `💜 Silky Touch — to prepare for your ${treatment} appointment:\n${prep}\n\nAny questions? Just reply here 🙏`;
 }
 
 /** Prep instructions in the client's language, falling back to the base text. */
