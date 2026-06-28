@@ -87,6 +87,15 @@ export function preCareText(lang: Locale, prep: string): string {
   return `\n\nTo prepare for your visit:\n${prep}`;
 }
 
+/** Standalone "to prepare for your visit" message — sent as its own follow-up
+ *  when the reminder went out as an approved template (which can't carry prep).
+ *  Matches the prep template body (variables {{1}} = treatment, {{2}} = prep). */
+export function prepMessage(lang: Locale, treatment: string, prep: string): string {
+  if (lang === "he") return `💜 Silky Touch — להכנה לקראת תור ${treatment}:\n${prep}`;
+  if (lang === "ar") return `💜 Silky Touch — للتحضير لموعد ${treatment}:\n${prep}`;
+  return `💜 Silky Touch — to prepare for your ${treatment} appointment:\n${prep}`;
+}
+
 /** Prep instructions in the client's language, falling back to the base text. */
 export function localizedPrep(
   lang: Locale,

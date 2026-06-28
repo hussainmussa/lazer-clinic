@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp";
-import { relativeWhen, reminderText, preCareText } from "@/lib/reminders";
+import {
+  relativeWhen,
+  reminderText,
+  preCareText,
+  prepMessage,
+} from "@/lib/reminders";
 import { logNotification } from "@/lib/notifications";
 import type { Locale } from "@/types/database";
 
@@ -114,6 +119,32 @@ async function sendProactive(
     : sendWhatsAppMessage(phone, fallbackText);
 }
 
+/**
+ * Prep follow-up. The approved REMINDER template can't carry prep (WhatsApp
+ * rejects optional variables), so when a reminder goes out as a template we send
+ * the prep as its OWN message: via the approved PREP template if configured
+ * (reaches out-of-window too), otherwise free-form (in-window only).
+ */
+async function sendPrep(
+  lang: Locale,
+  phone: string,
+  treatment: string,
+  prep: string,
+): Promise<void> {
+  const sid = process.env[`WHATSAPP_PREP_CONTENT_SID_${lang.toUpperCase()}`];
+  if (sid) {
+    await sendWhatsAppTemplate(phone, sid, { 1: treatment, 2: prep });
+  } else {
+    await sendWhatsAppMessage(phone, prepMessage(lang, treatment, prep));
+  }
+}
+
+/** True when the REMINDER template is active for this language (so the reminder
+ *  omits prep and we must send it as a follow-up). */
+function reminderUsesTemplate(lang: Locale): boolean {
+  return Boolean(process.env[`WHATSAPP_REMINDER_CONTENT_SID_${lang.toUpperCase()}`]);
+}
+
 async function handle(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   const provided =
@@ -178,6 +209,9 @@ async function handle(req: NextRequest) {
         status: res.ok ? "sent" : "failed",
         error: res.error,
       });
+      if (res.ok && prep && reminderUsesTemplate(lang)) {
+        await sendPrep(lang, phone, treatment, prep);
+      }
       sent.push({ id: a.id, type: "48h", ok: res.ok, error: res.error });
       continue;
     }
@@ -208,6 +242,9 @@ async function handle(req: NextRequest) {
         status: res.ok ? "sent" : "failed",
         error: res.error,
       });
+      if (res.ok && prep && reminderUsesTemplate(lang)) {
+        await sendPrep(lang, phone, treatment, prep);
+      }
       sent.push({ id: a.id, type: "24h", ok: res.ok, error: res.error });
       continue;
     }

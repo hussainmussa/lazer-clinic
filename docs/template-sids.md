@@ -30,3 +30,21 @@ Check status anytime:
 | `WHATSAPP_REBOOK_CONTENT_SID_AR`    | `HX73da458ee778729e6476b1539275d5d4` |
 
 After setting the approved ones, **redeploy** (`vercel --prod`) so they take effect.
+
+---
+
+## New-format reminders + prep templates (submitted 2026-06-28, pending)
+
+Submitted to keep reminders live (old templates) while the new format + prep get
+approved, then swap. On approval:
+- **reminder2** → overwrite the existing `WHATSAPP_REMINDER_CONTENT_SID_<LANG>` with the new SID (new line-break/relative format).
+- **prep** → set `WHATSAPP_PREP_CONTENT_SID_<LANG>` (cron sends it as a follow-up when the treatment has prep; reaches out-of-window clients).
+
+| Template | Content SID |
+|---|---|
+| `silky_reminder2_en` → `WHATSAPP_REMINDER_CONTENT_SID_EN` | `HX1055ad1111928f7b7855e75d79afe226` |
+| `silky_reminder2_he` → `WHATSAPP_REMINDER_CONTENT_SID_HE` | `HX75ae7fb0311b25499e60ca274581d8a6` |
+| `silky_reminder2_ar` → `WHATSAPP_REMINDER_CONTENT_SID_AR` | `HXa9a3c40b20a3515c03287986dbd04c6b` |
+| `silky_prep_en` → `WHATSAPP_PREP_CONTENT_SID_EN` | `HX637b42095c357b98dc7c22808fae1678` |
+| `silky_prep_he` → `WHATSAPP_PREP_CONTENT_SID_HE` | `HX4fe810517654c7d76d0fa9992aa648b9` |
+| `silky_prep_ar` → `WHATSAPP_PREP_CONTENT_SID_AR` | `HX4649c9233b823db404ba1eba4ed0e798` |
