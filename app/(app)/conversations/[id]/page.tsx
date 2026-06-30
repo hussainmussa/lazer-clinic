@@ -38,10 +38,13 @@ const bubbleStyle: Record<Message["role"], string> = {
 
 export default async function ConversationPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ highlight?: string }>;
 }) {
   const { id } = await params;
+  const { highlight } = await searchParams;
   const supabase = await createClient();
   const t = await getTranslations("conversation");
   const tc = await getTranslations("common");
@@ -153,8 +156,9 @@ export default async function ConversationPage({
             return (
               <div
                 key={m.id}
+                id={`msg-${m.id}`}
                 className={cn(
-                  "flex flex-col gap-1",
+                  "flex scroll-mt-24 flex-col gap-1 rounded-lg",
                   clinicSide ? "items-end" : "items-start",
                 )}
               >
@@ -198,6 +202,7 @@ export default async function ConversationPage({
       <ConversationLive
         conversationId={id}
         lastMessageId={messages.at(-1)?.id ?? null}
+        highlightId={highlight ?? null}
       />
     </div>
   );

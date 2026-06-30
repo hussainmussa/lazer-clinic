@@ -31,7 +31,7 @@ export type ConversationStatus =
   | "human_active"
   | "closed";
 export type MessageRole = "client" | "bot" | "staff";
-export type HandoffStatus = "pending" | "taken" | "resolved";
+export type HandoffStatus = "pending" | "taken" | "resolved" | "expired";
 export type Priority = "low" | "normal" | "high" | "urgent";
 export type AppointmentStatus =
   | "booked"
@@ -332,6 +332,9 @@ export interface Database {
           channel: string;
           status: string;
           error: string | null;
+          /** The conversation/message this notification was mirrored into, for deep-linking. */
+          message_id: string | null;
+          conversation_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -342,6 +345,8 @@ export interface Database {
           channel?: string;
           status: string;
           error?: string | null;
+          message_id?: string | null;
+          conversation_id?: string | null;
           created_at?: string;
         };
         Update: Partial<

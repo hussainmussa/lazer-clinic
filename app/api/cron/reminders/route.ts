@@ -208,6 +208,7 @@ async function handle(req: NextRequest) {
         type: "reminder_48h",
         status: res.ok ? "sent" : "failed",
         error: res.error,
+        content: msg,
       });
       if (res.ok && prep && reminderUsesTemplate(lang)) {
         await sendPrep(lang, phone, treatment, prep);
@@ -241,6 +242,7 @@ async function handle(req: NextRequest) {
         type: "reminder_24h",
         status: res.ok ? "sent" : "failed",
         error: res.error,
+        content: msg,
       });
       if (res.ok && prep && reminderUsesTemplate(lang)) {
         await sendPrep(lang, phone, treatment, prep);
@@ -252,12 +254,13 @@ async function handle(req: NextRequest) {
     // 2h reminder window: the last couple of hours before the appointment.
     if (minsUntil <= 2 * 60 && minsUntil > 0 && !a.reminder_2h_at) {
       const when = relativeWhen(lang, "2h", a.scheduled_at);
+      const msg = reminderText(lang, treatment, when);
       const res = await sendProactive(
         "REMINDER",
         lang,
         phone,
         { 1: treatment, 2: when },
-        reminderText(lang, treatment, when),
+        msg,
       );
       if (res.ok) {
         await supabase
@@ -271,6 +274,7 @@ async function handle(req: NextRequest) {
         type: "reminder_2h",
         status: res.ok ? "sent" : "failed",
         error: res.error,
+        content: msg,
       });
       sent.push({ id: a.id, type: "2h", ok: res.ok, error: res.error });
     }
@@ -298,12 +302,13 @@ async function handle(req: NextRequest) {
 
     // Post-care: ~30 min after it ends.
     if (!a.postcare_at && now >= endMs + 30 * 60_000) {
+      const msg = aftercareText(lang, treatment);
       const res = await sendProactive(
         "POSTCARE",
         lang,
         phone,
         { 1: treatment },
-        aftercareText(lang, treatment),
+        msg,
       );
       if (res.ok) {
         await supabase
@@ -317,18 +322,20 @@ async function handle(req: NextRequest) {
         type: "postcare",
         status: res.ok ? "sent" : "failed",
         error: res.error,
+        content: msg,
       });
       sent.push({ id: a.id, type: "aftercare", ok: res.ok, error: res.error });
     }
 
     // Wellbeing check-up: ~2 days after it ends.
     if (!a.wellbeing_at && now >= endMs + 48 * 60 * 60_000) {
+      const msg = wellbeingText(lang, treatment);
       const res = await sendProactive(
         "WELLBEING",
         lang,
         phone,
         { 1: treatment },
-        wellbeingText(lang, treatment),
+        msg,
       );
       if (res.ok) {
         await supabase
@@ -342,17 +349,20 @@ async function handle(req: NextRequest) {
         type: "wellbeing",
         status: res.ok ? "sent" : "failed",
         error: res.error,
+        content: msg,
       });
       sent.push({ id: a.id, type: "wellbeing", ok: res.ok, error: res.error });
     }
   }
 
-  // --- Auto-return to bot: a human takeover idle for >1h flips back to the bot,
-  //     so a staff member who forgot to hand back doesn't leave the bot off. ---
+  // --- Auto-return to bot: a handoff idle for >1h flips back to the bot, so a
+  //     staff member who forgot to hand back — OR a handoff_pending that was never
+  //     picked up — doesn't leave the conversation trapped (the webhook stays
+  //     silent on those statuses, so later messages would be silently dropped). ---
   const { data: stale } = await supabase
     .from("conversations")
     .select("id")
-    .eq("status", "human_active")
+    .in("status", ["human_active", "handoff_pending"])
     .lt("updated_at", new Date(now - 60 * 60_000).toISOString())
     .returns<{ id: string }[]>();
   for (const c of stale ?? []) {
@@ -364,6 +374,12 @@ async function handle(req: NextRequest) {
         updated_at: new Date(now).toISOString(),
       })
       .eq("id", c.id);
+    // Clear any unanswered handoff for this conversation from the queue.
+    await supabase
+      .from("handoffs")
+      .update({ status: "expired" })
+      .eq("conversation_id", c.id)
+      .eq("status", "pending");
     sent.push({ id: c.id, type: "auto-return-to-bot", ok: !error, error: error?.message });
   }
 

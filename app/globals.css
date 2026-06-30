@@ -410,3 +410,18 @@
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
+
+/* Deep-link flash: a message scrolled to from /notifications gets a full-width
+   band behind it — a lighter wash of the bot bubble's violet — that fades out. */
+@keyframes highlight-flash {
+  0%,
+  55% {
+    background-color: rgb(196 181 253 / 0.35);
+  }
+  100% {
+    background-color: rgb(196 181 253 / 0);
+  }
+}
+.animate-highlight {
+  animation: highlight-flash 1.6s ease-out;
+}

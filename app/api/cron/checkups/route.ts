@@ -155,6 +155,7 @@ async function handle(req: NextRequest) {
       type: "rebook",
       status: res.ok ? "sent" : "failed",
       error: res.error,
+      content: text,
     });
     sent.push({ course: c.id, ok: res.ok, error: res.error });
   }

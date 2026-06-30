@@ -64,6 +64,12 @@ async function getActiveTreatments(
  * set) or localized rule-based fallbacks — always in the chosen language.
  */
 
+// A handoff (human_active / handoff_pending) idle longer than this with no new
+// activity hands control back to the bot, so an un-picked-up handoff can't trap
+// the conversation and silently swallow later messages. Mirrors the cron's
+// human_active auto-return window (reminders cron).
+const HANDOFF_IDLE_RESET_MS = 60 * 60_000; // 1 hour
+
 // Handoff request keywords across all three languages.
 const HANDOFF_KEYWORDS = [
   "human",
@@ -200,10 +206,10 @@ export async function POST(request: NextRequest) {
   }
 
   // 2. Find the open conversation, or open a new one.
-  let conversation: { id: string; status: string } | null = null;
+  let conversation: { id: string; status: string; updated_at: string } | null = null;
   const { data: openConvo } = await supabase
     .from("conversations")
-    .select("id, status")
+    .select("id, status, updated_at")
     .eq("client_id", clientId)
     .neq("status", "closed")
     .order("created_at", { ascending: false })
@@ -220,7 +226,7 @@ export async function POST(request: NextRequest) {
         status: "bot_active",
         updated_at: now,
       })
-      .select("id, status")
+      .select("id, status, updated_at")
       .single();
     if (error || !created) {
       console.error("[webhook] conversation insert failed:", error);
@@ -301,12 +307,32 @@ export async function POST(request: NextRequest) {
     return twiml(text);
   };
 
-  // 4. If a human already owns this conversation, stay silent.
+  // 4. A human is handling (or about to handle) this conversation → the bot stays
+  //    out of the way. BUT a handoff that's sat idle with no staff pickup must not
+  //    trap the conversation forever: otherwise every later message — including a
+  //    reminder's "Cancel" reply — is silently dropped. So if the handoff has been
+  //    idle longer than the takeover window, hand control back to the bot and
+  //    process this message normally. (conversation.updated_at still holds the
+  //    PRIOR activity time here — the bump above only touched the DB row.)
   if (
     conversation.status === "human_active" ||
     conversation.status === "handoff_pending"
   ) {
-    return twiml();
+    const idleMs = Date.now() - new Date(conversation.updated_at).getTime();
+    if (idleMs <= HANDOFF_IDLE_RESET_MS) return twiml();
+    await Promise.all([
+      supabase
+        .from("conversations")
+        .update({ status: "bot_active", handoff_taken_by: null, updated_at: now })
+        .eq("id", conversation.id),
+      // Clear the unanswered handoff from the queue so it doesn't linger as a ghost.
+      supabase
+        .from("handoffs")
+        .update({ status: "expired" })
+        .eq("conversation_id", conversation.id)
+        .eq("status", "pending"),
+    ]);
+    conversation.status = "bot_active";
   }
 
   // 4b. Rate limit just tripped for this number → apply the configured action
@@ -389,6 +415,7 @@ export async function POST(request: NextRequest) {
     history: messages,
     latestBody: body,
     treatments,
+    whatsappName: profileName,
     image,
   });
 

@@ -38,6 +38,7 @@ export const handoffStatusStyle: Record<HandoffStatus, string> = {
   taken:
     "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
   resolved: "bg-muted text-muted-foreground",
+  expired: "bg-muted text-muted-foreground",
 };
 
 export const priorityStyle: Record<Priority, string> = {

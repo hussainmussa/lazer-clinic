@@ -433,6 +433,7 @@
     "title": "Reminders",
     "subtitle": "Every reminder and notification sent to clients, with delivery status.",
     "empty": "No notifications sent yet.",
+    "openInChat": "Open this message in the conversation",
     "type": {
       "reminder_48h": "2-day reminder",
       "reminder_24h": "1-day reminder",
