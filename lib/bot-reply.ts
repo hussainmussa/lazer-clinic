@@ -2,7 +2,7 @@ import { generateText, stepCountIs, tool, type ModelMessage } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendTimeSlots } from "@/lib/whatsapp";
+import { sendWhatsAppMessage } from "@/lib/whatsapp";
 import { spamConfig } from "@/lib/spam-guard";
 import {
   fetchSchedule,
@@ -195,6 +195,7 @@ function systemPrompt(
   lang: Locale,
   treatments: TreatmentLite[],
   schedule: Schedule,
+  whatsappName?: string,
 ): string {
   const catalog =
     treatments
@@ -206,7 +207,10 @@ function systemPrompt(
   return [
     "You are the friendly WhatsApp assistant for Silky Touch by Haia Dabbah, a laser hair-removal & skin clinic.",
     `Reply in ${LANG_NAME[lang]} — the language of the customer's most recent message. If the customer switches languages, follow them and reply in their new language. Keep a short, warm tone (1–4 sentences) suitable for WhatsApp.`,
-    "GENDER: Hebrew and Arabic are grammatically gendered (verbs, adjectives, and the word for 'you' all change). Address the customer in the CORRECT gender, inferred from context — a men's treatment such as a beard or men's facial → use MASCULINE forms; a clearly female context → feminine; mirror the gender the customer uses about themselves. Never default to feminine. If you genuinely can't tell, use gender-neutral phrasing.",
+    "GENDER: Hebrew and Arabic are grammatically gendered (verbs, adjectives, and the word for 'you' all change). Address the customer in the CORRECT gender. Read the gender off the CUSTOMER'S OWN words: the verb/adjective forms they use, their name, and a gendered treatment (a beard or men's facial → male). In Arabic, masculine imperatives/verbs the customer uses — e.g. 'تفضّل', 'بدي', 'حاب', 'عملت' (vs feminine 'تفضّلي', 'حابة', 'عملتي') — mean the customer is MALE, so reply in masculine. A masculine reply like 'تفضّل' is the customer telling you he is male — switch to masculine immediately and never address him with 'تفضّلي / حابة / تعملي' again. Never default to feminine — until you have a real cue, use gender-neutral phrasing rather than guessing feminine.",
+    whatsappName?.trim()
+      ? `The customer's WhatsApp profile name is "${whatsappName.trim()}". Use it as a SOFT signal: lean on the given name for their likely gender (e.g. a clearly male name → masculine forms) and you may greet them by first name. But it's only a display name — it can be a nickname, a business, a family member's, unisex, emoji, or transliterated — so the customer's OWN grammatical forms (above) override it, and never rely on it for anything safety- or identity-critical. If it already looks like a real full name, CONFIRM it for the booking ('احجزلك باسم … صح؟') instead of asking for their name cold; only ask outright if it's clearly not a usable name.`
+      : "",
     lang === "ar"
       ? "Write your Arabic in warm, natural Palestinian colloquial dialect (اللهجة الفلسطينية المحكية) — the everyday spoken Arabic of Palestine, the way a friendly local clinic receptionist would talk — not formal Modern Standard Arabic. Keep it clear and easy to read, and keep treatment names, prices and any medical details accurate."
       : "",
@@ -219,9 +223,10 @@ function systemPrompt(
     "New clients (or anyone whose skin/tan has changed) may need a quick patch test before their first full session — mention this if relevant.",
     "Date reference (Israel time) — use this table to resolve weekdays; do NOT calculate dates yourself:",
     dateReference(),
+    "DATE FORMAT — whenever you tell the customer a date, write it as day/month in NUMERALS with a slash, e.g. 30/6. NEVER spell the month name in any language (not 'June', not 'يونيو'/'مايو', not 'יוני'). Write times in 24-hour HH:MM, e.g. 17:30. This is for what you show the customer only — still pass book_appointment / reschedule_appointment the full ISO datetime.",
     "Treatments we offer (use the slug exactly when booking):",
     catalog,
-    "Give rough pricing only from the list above; never invent exact prices. Never give medical advice.",
+    "PRICING — quote ONLY the price_range shown for the chosen treatment(s) in the catalog above, verbatim, and stay CONSISTENT (never give a different number or range later in the same chat). NEVER invent exact prices, and NEVER break a price into per-area / per-zone figures the catalog doesn't list — if the customer combines several areas, give the catalog range(s) and, for an exact or combined quote, offer to connect them with the team (escalate_to_human). If a treatment has no price_range, don't make one up — say it depends on the area and offer an exact quote from the team. Never give medical advice.",
     "PHOTOS: if the customer sends a photo of a skin/hair area, you may give general, non-diagnostic guidance — e.g. which treatment commonly suits that area, or that an in-person assessment / patch test is the best next step. NEVER diagnose a condition, name a disease, or give medical advice from a photo. If anything looks like a medical concern, call escalate_to_human instead.",
     "Never dump the whole treatment list. If asked what you offer, reply in 1–3 short lines with a grouped overview (e.g. laser hair removal, plus skin treatments like rejuvenation, brightening and pigmentation) and ask which one they're interested in — then give the details and pricing only for the treatment(s) they pick.",
     "CLIENT HISTORY & CARE — you can personalize for THIS customer:",
@@ -236,8 +241,10 @@ function systemPrompt(
     "PRECAUTIONS (you may still book, but note a clinician will confirm and a patch test may be done): breastfeeding, hormonal imbalance, history of keloid/hypertrophic scars, blood thinners or aspirin (aspirin is usually paused ~7 days before), significant vascular disorders, fillers/thread-lifts, or tattoos in the treatment area.",
     "BOOKING RULES — follow exactly:",
     "• To book you need three things: a treatment, a day, and a time. Track what the customer has ALREADY given across the whole conversation.",
+    "• ONLY catalog treatments are bookable. If the customer asks for something NOT in the catalog — a consultation / استشارة / a service we don't list — do NOT call offer_time_slots, check_availability or book_appointment for it and do NOT walk them through picking a day or time. Tell them it's not something the booking system handles and call escalate_to_human so the team can arrange it.",
+    "• Picking a time means the customer wants to book — BUT if they then say they're not ready, want the price/details first, or 'ما بدي احجز' / 'I don't want to book yet', they are NOT booking: do not book. And if you ALREADY created a booking this conversation and they then decline it like that, undo it — call list_my_appointments, cancel_appointment for the one you just made, and confirm it's cancelled. Never leave a booking the customer has backed out of.",
     "• Once a day is chosen, call check_availability(date) FIRST to see that day's taken_times.",
-    "• When you have the treatment and the day but NOT the time, call offer_time_slots (with treatment_slug, the date as YYYY-MM-DD, and a short localized `prompt` inviting them to pick a time). Offer ONLY the free slots in check_availability's `available_times` (taken times are already removed from that list). NEVER list, offer, or accept a time that is not in `available_times`. This shows tappable time buttons — do NOT ask for the time in plain text, and write no other text that turn.",
+    "• When you have the treatment and the day but NOT the time, call offer_time_slots (with treatment_slug, the date as YYYY-MM-DD, and a short localized `prompt` inviting them to pick a time). It sends the customer the day's real free slots (30-min granularity, e.g. both 14:00 and 14:30) — do NOT ask for the time in plain text, and write no other text that turn. NEVER accept a time the customer replies with unless it was in that list / check_availability's `available_times`.",
     "• Call book_appointment ONLY when you have BOTH (a) the treatment, day and time, AND (b) the full intake above (full name, treatment area, prior-laser experience, and the safety screening). If any intake item is still missing, ask for it first — do NOT book yet. Once both are complete, book without asking for extra confirmation, and never re-ask for something already provided.",
     "• A reply like '17:00', '5pm', 'الساعة 5', or 'בשעה 5' IS the time (often a tapped button) — use it and never ask for the time again. Likewise treat a stated day as final.",
     "• Resolve weekdays using the date-reference table above; output the datetime as ISO 8601 local time, e.g. 2026-05-31T17:00.",
@@ -287,6 +294,74 @@ async function slotIsTaken(
   });
 }
 
+/**
+ * The clinic's FREE 30-minute start slots for a day, with taken ranges removed.
+ * Shared by check_availability (what the LLM reasons over) and offer_time_slots
+ * (the list the customer actually sees) so both show the EXACT same times — no
+ * separate hard-coded slot list can drift from real availability.
+ */
+async function computeDayAvailability(
+  date: string,
+  schedule: Schedule,
+): Promise<{
+  open: boolean;
+  openTime: string;
+  closeTime: string;
+  reason: string | null;
+  taken: string[];
+  available: string[];
+}> {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("appointments")
+    .select("scheduled_at, duration_min")
+    .neq("status", "cancelled")
+    .gte("scheduled_at", new Date().toISOString());
+  const dayFmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jerusalem",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const timeFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jerusalem",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const taken = (data ?? [])
+    .filter((a) => dayFmt.format(new Date(a.scheduled_at)) === date)
+    .map((a) => {
+      const s = new Date(a.scheduled_at);
+      const e = new Date(s.getTime() + a.duration_min * 60_000);
+      return `${timeFmt.format(s)}-${timeFmt.format(e)}`;
+    })
+    .sort();
+  const eff = effectiveHours(date, schedule);
+  // Free 30-min start slots within open hours, excluding any taken range.
+  const toMin = (s: string) => {
+    const [h, m] = s.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const takenRanges = taken.map((t) => t.split("-").map(toMin));
+  const available: string[] = [];
+  if (eff.open) {
+    for (let m = toMin(eff.openTime); m < toMin(eff.closeTime); m += 30) {
+      const clash = takenRanges.some(([s, e]) => m >= s && m < e);
+      if (!clash) available.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+    }
+  }
+  return {
+    open: eff.open,
+    openTime: eff.openTime,
+    closeTime: eff.closeTime,
+    reason: eff.reason,
+    taken,
+    available,
+  };
+}
+
 export interface ReplyContext {
   lang: Locale;
   clientId: string;
@@ -295,6 +370,8 @@ export interface ReplyContext {
   history: ModelMessage[];
   latestBody: string;
   treatments: TreatmentLite[];
+  /** The customer's WhatsApp profile (display) name, if Twilio sent one. */
+  whatsappName?: string;
   /** A photo the customer sent this turn, for the multimodal model. */
   image?: { bytes: Uint8Array; mime: string };
 }
@@ -308,19 +385,19 @@ export interface ReplyResult {
 
 /**
  * Generates the assistant reply. Uses the LLM with `book_appointment` and
- * `offer_time_slots` tools so it can create appointments and show tappable time
- * buttons; falls back to a rule-based reply if the LLM is unavailable or errors.
+ * `offer_time_slots` tools so it can create appointments and send the day's free
+ * time slots; falls back to a rule-based reply if the LLM is unavailable or errors.
  * `history` ends with the customer's latest message.
  */
 export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
-  const { lang, clientId, conversationId, phone, history, latestBody, treatments } =
+  const { lang, clientId, conversationId, phone, history, latestBody, treatments, whatsappName } =
     ctx;
   if (!llmEnabled()) {
     return { reply: ruleBasedReply(lang, latestBody), interactiveSent: false };
   }
 
-  // Set when offer_time_slots successfully sends the interactive list, so the
-  // caller answers with empty TwiML (the list already went out via the API).
+  // Set when offer_time_slots successfully sends the slot list, so the caller
+  // answers with empty TwiML (the list already went out via the API).
   const interactive = { sent: false, prompt: "" };
 
   // The clinic's weekly hours + closures (days off / holidays / custom hours),
@@ -334,54 +411,13 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       date: z.string().describe("The day to check, as an ISO date e.g. 2026-06-10."),
     }),
     execute: async ({ date }) => {
-      const supabase = createAdminClient();
-      const { data } = await supabase
-        .from("appointments")
-        .select("scheduled_at, duration_min")
-        .neq("status", "cancelled")
-        .gte("scheduled_at", new Date().toISOString());
-      const dayFmt = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Jerusalem",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      });
-      const timeFmt = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Jerusalem",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      });
-      const taken = (data ?? [])
-        .filter((a) => dayFmt.format(new Date(a.scheduled_at)) === date)
-        .map((a) => {
-          const s = new Date(a.scheduled_at);
-          const e = new Date(s.getTime() + a.duration_min * 60_000);
-          return `${timeFmt.format(s)}-${timeFmt.format(e)}`;
-        })
-        .sort();
-      const eff = effectiveHours(date, schedule);
-      // Free 30-min start slots within open hours, excluding any taken range, so
-      // the bot can offer ONLY available times (taken slots are hidden, not just
-      // flagged).
-      const toMin = (s: string) => {
-        const [h, m] = s.split(":").map(Number);
-        return h * 60 + m;
-      };
-      const pad = (n: number) => String(n).padStart(2, "0");
-      const takenRanges = taken.map((t) => t.split("-").map(toMin));
-      const available: string[] = [];
-      if (eff.open) {
-        for (let m = toMin(eff.openTime); m < toMin(eff.closeTime); m += 30) {
-          const clash = takenRanges.some(([s, e]) => m >= s && m < e);
-          if (!clash) available.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
-        }
-      }
+      const { open, openTime, closeTime, reason, taken, available } =
+        await computeDayAvailability(date, schedule);
       return {
         date,
-        open: eff.open,
-        opening_hours: eff.open ? `${eff.openTime}-${eff.closeTime}` : "CLOSED",
-        closure_reason: eff.reason,
+        open,
+        opening_hours: open ? `${openTime}-${closeTime}` : "CLOSED",
+        closure_reason: reason,
         taken_times: taken,
         available_times: available,
       };
@@ -390,7 +426,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
 
   const offerTimeSlots = tool({
     description:
-      "Show the customer a tappable list of time slots. Call this when the treatment and day are known but the time is not — instead of asking for the time in text.",
+      "Show the customer the list of free time slots for a day. Call this when the treatment and day are known but the time is not — instead of asking for the time in text. The list is built from real availability (30-min slots, taken ones removed), so you do NOT need to call check_availability first.",
     inputSchema: z.object({
       treatment_slug: z
         .string()
@@ -402,24 +438,45 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
           "A short sentence in the customer's language inviting them to pick a time, mentioning the treatment and day.",
         ),
     }),
-    execute: async ({ treatment_slug, prompt }) => {
+    execute: async ({ treatment_slug, date, prompt }) => {
       const t = treatments.find((x) => x.slug === treatment_slug);
       if (!t) return { ok: false, error: "unknown_treatment" };
-      const sent = await sendTimeSlots(phone, prompt);
+      const { open, available } = await computeDayAvailability(date, schedule);
+      if (!open) {
+        return {
+          ok: false,
+          day_closed: true,
+          instruction:
+            "The clinic is closed that day — don't show a time list. Tell the customer and offer another day.",
+        };
+      }
+      if (available.length === 0) {
+        return {
+          ok: false,
+          day_full: true,
+          instruction:
+            "That day is fully booked — no free slots. Tell the customer and offer another day.",
+        };
+      }
+      // Build the list from the real free slots (any 30-min granularity, e.g.
+      // 14:00 AND 14:30) and send it as a free-form text message — allowed inside
+      // the 24h window and not bound by WhatsApp's 10-row interactive-list cap.
+      const body = `${prompt}\n\n${available.map((time) => `🕐 ${time}`).join("\n")}`;
+      const sent = await sendWhatsAppMessage(phone, body);
       if (!sent.ok) {
-        // The tappable list needs an approved Content template, which the Twilio
-        // sandbox (and any not-yet-templated number) can't send. Fall back to
-        // collecting the time as plain text so booking still completes.
+        // No outbound channel configured (e.g. sandbox). Fall back to having the
+        // model list the times in its own reply so booking still completes.
         return {
           ok: false,
           interactive_unavailable: true,
+          available_times: available,
           instruction:
-            "The tappable time list couldn't be shown here. Ask the customer to reply with their preferred time in plain text (clinic hours Sun–Thu, 09:00–18:00), then continue the booking normally. Do NOT call offer_time_slots again in this conversation — collect the time as text.",
+            "Couldn't send the list separately. List these available_times in your own reply and ask the customer to reply with their preferred one. Do NOT call offer_time_slots again in this conversation.",
         };
       }
       interactive.sent = true;
       interactive.prompt = prompt;
-      return { ok: true, offered: true };
+      return { ok: true, offered: true, available_times: available };
     },
   });
 
@@ -851,7 +908,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
   try {
     const { text } = await generateText({
       model: openai(MODEL),
-      system: systemPrompt(lang, treatments, schedule),
+      system: systemPrompt(lang, treatments, schedule, whatsappName),
       messages,
       tools: {
         check_availability: checkAvailability,

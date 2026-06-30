@@ -64,8 +64,7 @@ OPENAI_API_KEY                    # bot replies
 TWILIO_ACCOUNT_SID
 TWILIO_AUTH_TOKEN
 TWILIO_WHATSAPP_NUMBER            # whatsapp:+<your production number>
-WHATSAPP_LANG_CONTENT_SID         # approved template SIDs
-WHATSAPP_TIMESLOTS_CONTENT_SID
+WHATSAPP_LANG_CONTENT_SID         # approved template SID
 WHATSAPP_REBOOK_CONTENT_SID       # NEW — set after approval (section 5)
 CRON_SECRET                       # long random string
 SPAM_BURST_MAX / SPAM_COOLDOWN_SEC / SPAM_HOURLY_MAX / SPAM_DAILY_MAX / SPAM_ON_LIMIT
