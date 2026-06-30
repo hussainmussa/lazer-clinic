@@ -5,12 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionStaff } from "@/lib/auth";
 import { logNotification } from "@/lib/notifications";
-import { sendWhatsAppMessage } from "@/lib/whatsapp";
+import { sendWhatsAppMessage, sendWhatsAppTemplate } from "@/lib/whatsapp";
 import {
   reminderText,
   preCareText,
   whenPhrase,
   localizedPrep,
+  prepMessage,
 } from "@/lib/reminders";
 import type { AppointmentStatus, Locale } from "@/types/database";
 
@@ -58,7 +59,8 @@ export async function sendAppointmentReminder(
   const lang: Locale = data!.clients?.preferred_language ?? "en";
   const t = data!.treatment;
   const treatment = t ? (t[`name_${lang}`] ?? t.name_en) : "appointment";
-  let msg = reminderText(lang, treatment, whenPhrase(lang, data!.scheduled_at));
+  const when = whenPhrase(lang, data!.scheduled_at);
+  let msg = reminderText(lang, treatment, when);
   const prep = localizedPrep(lang, {
     base: t?.prep_instructions ?? null,
     he: t?.prep_instructions_he ?? null,
@@ -66,7 +68,20 @@ export async function sendAppointmentReminder(
   });
   if (prep) msg += preCareText(lang, prep);
 
-  const res = await sendWhatsAppMessage(phone, msg);
+  // Deliver via the approved REMINDER template when configured — this reaches
+  // clients OUTSIDE WhatsApp's 24h window, same as the cron. Free-form (the old
+  // behaviour) only delivers in-window; Twilio accepts it but Meta drops it
+  // otherwise, which is why a "sent" reminder never arrived. The template can't
+  // carry prep, so when it's used we send prep as a follow-up, mirroring the cron.
+  const remSid = process.env[`WHATSAPP_REMINDER_CONTENT_SID_${lang.toUpperCase()}`];
+  const res = remSid
+    ? await sendWhatsAppTemplate(phone, remSid, { 1: treatment, 2: when })
+    : await sendWhatsAppMessage(phone, msg);
+  if (res.ok && prep && remSid) {
+    const prepSid = process.env[`WHATSAPP_PREP_CONTENT_SID_${lang.toUpperCase()}`];
+    if (prepSid) await sendWhatsAppTemplate(phone, prepSid, { 1: treatment, 2: prep });
+    else await sendWhatsAppMessage(phone, prepMessage(lang, treatment, prep));
+  }
   await logNotification(createAdminClient(), {
     appointment_id: id,
     client_id: data!.client_id,
