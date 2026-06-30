@@ -6,6 +6,7 @@ import {
   reminderText,
   preCareText,
   prepMessage,
+  proactiveTemplateSid,
 } from "@/lib/reminders";
 import { logNotification } from "@/lib/notifications";
 import type { Locale } from "@/types/database";
@@ -113,7 +114,7 @@ async function sendProactive(
   variables: Record<string, string>,
   fallbackText: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const sid = process.env[`WHATSAPP_${type}_CONTENT_SID_${lang.toUpperCase()}`];
+  const sid = proactiveTemplateSid(type, lang);
   return sid
     ? sendWhatsAppTemplate(phone, sid, variables)
     : sendWhatsAppMessage(phone, fallbackText);
@@ -142,7 +143,7 @@ async function sendPrep(
 /** True when the REMINDER template is active for this language (so the reminder
  *  omits prep and we must send it as a follow-up). */
 function reminderUsesTemplate(lang: Locale): boolean {
-  return Boolean(process.env[`WHATSAPP_REMINDER_CONTENT_SID_${lang.toUpperCase()}`]);
+  return Boolean(proactiveTemplateSid("REMINDER", lang));
 }
 
 async function handle(req: NextRequest) {

@@ -12,6 +12,46 @@ const LOCALE_TAG: Record<Locale, string> = {
   ar: "ar",
 };
 
+/**
+ * Approved Content template SIDs (mirror of docs/template-sids.md). Used as a
+ * fallback when the WHATSAPP_<TYPE>_CONTENT_SID_<LANG> env var doesn't resolve in
+ * the running app — which it currently doesn't, so reminders silently fell back
+ * to free-form and were dropped outside the 24h window. Hardcoding the proven
+ * SIDs guarantees out-of-window template delivery. If a template is re-approved
+ * with a new SID, update BOTH here and the env var.
+ */
+const TEMPLATE_SID_FALLBACK: Partial<
+  Record<"REMINDER" | "POSTCARE" | "WELLBEING", Record<Locale, string>>
+> = {
+  REMINDER: {
+    en: "HX58725567f514a5a575d4f46f608aa154",
+    he: "HXfbc431137389e695bc61c037beb6edce",
+    ar: "HXcbb9a15edf7167d6b600ca082b9d2ad8",
+  },
+  POSTCARE: {
+    en: "HXc343889de83ba9e14d343dbecad6848c",
+    he: "HX91a4a0c49d7fba8d7cd2b8d39f870fde",
+    ar: "HX9e465bb8ee721afb7a3f5e8f1b7f9542",
+  },
+  WELLBEING: {
+    en: "HX64ba406b2819c09746e4cede645e122f",
+    he: "HX7108557bb5bfb9f396c4e81d71192e53",
+    ar: "HX281c3b276bd5bab8acd1195982b3a8dc",
+  },
+};
+
+/**
+ * The Content SID for a proactive template, preferring the env var but falling
+ * back to the documented SID so delivery never silently degrades to free-form.
+ */
+export function proactiveTemplateSid(
+  type: "REMINDER" | "POSTCARE" | "WELLBEING",
+  lang: Locale,
+): string | undefined {
+  const fromEnv = process.env[`WHATSAPP_${type}_CONTENT_SID_${lang.toUpperCase()}`];
+  return fromEnv || TEMPLATE_SID_FALLBACK[type]?.[lang];
+}
+
 function timeLabel(lang: Locale, iso: string): string {
   return new Intl.DateTimeFormat(LOCALE_TAG[lang], {
     timeZone: "Asia/Jerusalem",
