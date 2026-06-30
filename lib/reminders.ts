@@ -124,9 +124,29 @@ export function templateWhen(lang: Locale, iso: string): string {
     month: "numeric",
   }).format(d); // numeric D/M, e.g. "2/7"
   const time = timeLabel(lang, iso);
-  if (lang === "he") return `${weekday} (${dm}) בשעה ${time}`;
-  if (lang === "ar") return `${weekday} (${dm}) الساعة ${time}`;
-  return `${weekday} (${dm}) at ${time}`;
+
+  // For near-term appointments (today / tomorrow / in two days) also tack on a
+  // relative nudge after the date, by whole calendar days in Israel time.
+  const dayFmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jerusalem",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const dayDiff = Math.round(
+    (Date.parse(dayFmt.format(d)) - Date.parse(dayFmt.format(new Date()))) /
+      86_400_000,
+  );
+  const REL: Record<Locale, Record<number, string>> = {
+    ar: { 0: "اليوم", 1: "كمان يوم", 2: "كمان يومين" },
+    he: { 0: "היום", 1: "עוד יום", 2: "עוד יומיים" },
+    en: { 0: "today", 1: "in 1 day", 2: "in 2 days" },
+  };
+  const rel = REL[lang][dayDiff] ? ` — ${REL[lang][dayDiff]}` : "";
+
+  if (lang === "he") return `${weekday} (${dm}) בשעה ${time}${rel}`;
+  if (lang === "ar") return `${weekday} (${dm}) الساعة ${time}${rel}`;
+  return `${weekday} (${dm}) at ${time}${rel}`;
 }
 
 /** Auto-pick the phrasing for a manual reminder: relative if the appointment is
