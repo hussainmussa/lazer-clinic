@@ -73,6 +73,7 @@ export async function sendAppointmentReminder(
     type: "manual",
     status: res.ok ? "sent" : "failed",
     error: res.error,
+    content: msg,
   });
   if (!res.ok) return { error: res.error ?? "send_failed" };
   return { id };
