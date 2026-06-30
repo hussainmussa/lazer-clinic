@@ -13,6 +13,7 @@ import {
   localizedPrep,
   prepMessage,
   proactiveTemplateSid,
+  templateWhen,
 } from "@/lib/reminders";
 import type { AppointmentStatus, Locale } from "@/types/database";
 
@@ -76,10 +77,13 @@ export async function sendAppointmentReminder(
   // carry prep, so when it's used we send prep as a follow-up, mirroring the cron.
   const remSid = proactiveTemplateSid("REMINDER", lang);
   const res = remSid
-    ? await sendWhatsAppTemplate(phone, remSid, { 1: treatment, 2: when })
+    ? await sendWhatsAppTemplate(phone, remSid, {
+        1: treatment,
+        2: templateWhen(lang, data!.scheduled_at),
+      })
     : await sendWhatsAppMessage(phone, msg);
   if (res.ok && prep && remSid) {
-    const prepSid = process.env[`WHATSAPP_PREP_CONTENT_SID_${lang.toUpperCase()}`];
+    const prepSid = proactiveTemplateSid("PREP", lang);
     if (prepSid) await sendWhatsAppTemplate(phone, prepSid, { 1: treatment, 2: prep });
     else await sendWhatsAppMessage(phone, prepMessage(lang, treatment, prep));
   }

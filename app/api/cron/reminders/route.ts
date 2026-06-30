@@ -7,6 +7,7 @@ import {
   preCareText,
   prepMessage,
   proactiveTemplateSid,
+  templateWhen,
 } from "@/lib/reminders";
 import { logNotification } from "@/lib/notifications";
 import type { Locale } from "@/types/database";
@@ -132,7 +133,7 @@ async function sendPrep(
   treatment: string,
   prep: string,
 ): Promise<void> {
-  const sid = process.env[`WHATSAPP_PREP_CONTENT_SID_${lang.toUpperCase()}`];
+  const sid = proactiveTemplateSid("PREP", lang);
   if (sid) {
     await sendWhatsAppTemplate(phone, sid, { 1: treatment, 2: prep });
   } else {
@@ -194,7 +195,7 @@ async function handle(req: NextRequest) {
         "REMINDER",
         lang,
         phone,
-        { 1: treatment, 2: when },
+        { 1: treatment, 2: templateWhen(lang, a.scheduled_at) },
         msg,
       );
       if (res.ok) {
@@ -228,7 +229,7 @@ async function handle(req: NextRequest) {
         "REMINDER",
         lang,
         phone,
-        { 1: treatment, 2: when },
+        { 1: treatment, 2: templateWhen(lang, a.scheduled_at) },
         msg,
       );
       if (res.ok) {
@@ -260,7 +261,7 @@ async function handle(req: NextRequest) {
         "REMINDER",
         lang,
         phone,
-        { 1: treatment, 2: when },
+        { 1: treatment, 2: templateWhen(lang, a.scheduled_at) },
         msg,
       );
       if (res.ok) {

@@ -21,12 +21,18 @@ const LOCALE_TAG: Record<Locale, string> = {
  * with a new SID, update BOTH here and the env var.
  */
 const TEMPLATE_SID_FALLBACK: Partial<
-  Record<"REMINDER" | "POSTCARE" | "WELLBEING", Record<Locale, string>>
+  Record<"REMINDER" | "POSTCARE" | "WELLBEING" | "PREP", Record<Locale, string>>
 > = {
   REMINDER: {
     en: "HX58725567f514a5a575d4f46f608aa154",
     he: "HXfbc431137389e695bc61c037beb6edce",
     ar: "HXcbb9a15edf7167d6b600ca082b9d2ad8",
+  },
+  // Sent as a follow-up to the reminder (the reminder template can't carry prep).
+  PREP: {
+    en: "HX628c5f9af6812cc2446644fbbe286c73",
+    he: "HX51e0ac9df4b885db5aad8dc3ec00fdf5",
+    ar: "HXe3c45a44aaf863e80832f492cdc33d5a",
   },
   POSTCARE: {
     en: "HXc343889de83ba9e14d343dbecad6848c",
@@ -45,7 +51,7 @@ const TEMPLATE_SID_FALLBACK: Partial<
  * back to the documented SID so delivery never silently degrades to free-form.
  */
 export function proactiveTemplateSid(
-  type: "REMINDER" | "POSTCARE" | "WELLBEING",
+  type: "REMINDER" | "POSTCARE" | "WELLBEING" | "PREP",
   lang: Locale,
 ): string | undefined {
   const fromEnv = process.env[`WHATSAPP_${type}_CONTENT_SID_${lang.toUpperCase()}`];
@@ -98,6 +104,29 @@ function fullWhen(lang: Locale, iso: string): string {
   if (lang === "he") return `ביום ${date} בשעה ${time}`;
   if (lang === "ar") return `يوم ${date} الساعة ${time}`;
   return `on ${date} at ${time}`;
+}
+
+/**
+ * The `{{2}}` value for the approved REMINDER template, whose fixed text already
+ * supplies the preposition ("on {{2}}" / "يوم {{2}}" / "ב{{2}}"). So this must be
+ * a BARE date — a weekday + numeric day/month + time — with NO preposition and NO
+ * relative phrase ("in two days"/"tomorrow"), otherwise it reads "on in two days".
+ */
+export function templateWhen(lang: Locale, iso: string): string {
+  const d = new Date(iso);
+  const weekday = new Intl.DateTimeFormat(LOCALE_TAG[lang], {
+    timeZone: "Asia/Jerusalem",
+    weekday: "long",
+  }).format(d);
+  const dm = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jerusalem",
+    day: "numeric",
+    month: "numeric",
+  }).format(d); // numeric D/M, e.g. "2/7"
+  const time = timeLabel(lang, iso);
+  if (lang === "he") return `${weekday} (${dm}) בשעה ${time}`;
+  if (lang === "ar") return `${weekday} (${dm}) الساعة ${time}`;
+  return `${weekday} (${dm}) at ${time}`;
 }
 
 /** Auto-pick the phrasing for a manual reminder: relative if the appointment is
