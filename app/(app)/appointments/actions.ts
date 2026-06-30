@@ -73,12 +73,24 @@ export async function sendAppointmentReminder(
   // behaviour) only delivers in-window; Twilio accepts it but Meta drops it
   // otherwise, which is why a "sent" reminder never arrived. The template can't
   // carry prep, so when it's used we send prep as a follow-up, mirroring the cron.
-  const remSid = process.env[`WHATSAPP_REMINDER_CONTENT_SID_${lang.toUpperCase()}`];
+  // NOTE: static env references (not a computed `process.env[key]`) so the SID is
+  // reliably bundled/available at runtime.
+  const REMINDER_SID: Record<Locale, string | undefined> = {
+    en: process.env.WHATSAPP_REMINDER_CONTENT_SID_EN,
+    he: process.env.WHATSAPP_REMINDER_CONTENT_SID_HE,
+    ar: process.env.WHATSAPP_REMINDER_CONTENT_SID_AR,
+  };
+  const PREP_SID: Record<Locale, string | undefined> = {
+    en: process.env.WHATSAPP_PREP_CONTENT_SID_EN,
+    he: process.env.WHATSAPP_PREP_CONTENT_SID_HE,
+    ar: process.env.WHATSAPP_PREP_CONTENT_SID_AR,
+  };
+  const remSid = REMINDER_SID[lang];
   const res = remSid
     ? await sendWhatsAppTemplate(phone, remSid, { 1: treatment, 2: when })
     : await sendWhatsAppMessage(phone, msg);
   if (res.ok && prep && remSid) {
-    const prepSid = process.env[`WHATSAPP_PREP_CONTENT_SID_${lang.toUpperCase()}`];
+    const prepSid = PREP_SID[lang];
     if (prepSid) await sendWhatsAppTemplate(phone, prepSid, { 1: treatment, 2: prep });
     else await sendWhatsAppMessage(phone, prepMessage(lang, treatment, prep));
   }
