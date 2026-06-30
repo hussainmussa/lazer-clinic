@@ -168,11 +168,17 @@ export async function POST(request: NextRequest) {
     try {
       const { bytes, contentType } = await fetchTwilioMedia(mediaUrl);
       image = { bytes, mime: contentType };
-      if (!body) body = "[photo]";
     } catch (err) {
       console.error("[webhook] image fetch failed:", err);
     }
   }
+
+  // Detect language from the customer's actual words (caption / voice transcript)
+  // BEFORE the "[photo]" placeholder is applied — otherwise an image with no
+  // caption reads as Latin ("photo") and wrongly flips the bot to English.
+  const textForLang = body;
+  // Image with no caption → placeholder body for the LLM + the CRM transcript.
+  if (image && !body) body = "[photo]";
 
   // Nothing usable (empty text and no photo) → acknowledge silently.
   if (!body && !image) return twiml();
@@ -238,7 +244,7 @@ export async function POST(request: NextRequest) {
   // Detect the language of THIS message so the bot mirrors whatever language
   // the customer writes in, and follows them if they switch mid-conversation.
   // Script-neutral messages (e.g. a tapped "17:00") keep the last known one.
-  const lang: Locale = detectLanguage(body, storedLang ?? "en");
+  const lang: Locale = detectLanguage(textForLang, storedLang ?? "en");
 
   // 3. Record the inbound message, touch the client (and persist the detected
   //    language when it changed), and touch the conversation — in parallel.
