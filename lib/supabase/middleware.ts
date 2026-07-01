@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
 
 /** Paths that do not require an authenticated session. */
-const PUBLIC_PATHS = ["/login", "/welcome", "/welcome/ar"];
+const PUBLIC_PATHS = ["/login", "/welcome", "/welcome/ar", "/timeclock"];
 
 /**
  * Customer-facing marketing domain(s). Requests to these hosts are served the

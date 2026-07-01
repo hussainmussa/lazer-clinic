@@ -58,6 +58,8 @@ export interface Database {
           preferred_language: Locale;
           active: boolean;
           created_at: string;
+          /** Hashed kiosk PIN ("salt:hash"); null = no PIN set. */
+          pin_hash: string | null;
         };
         Insert: {
           id: string;
@@ -66,8 +68,51 @@ export interface Database {
           preferred_language?: Locale;
           active?: boolean;
           created_at?: string;
+          pin_hash?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["staff"]["Insert"]>;
+        Relationships: [];
+      };
+      time_entries: {
+        Row: {
+          id: string;
+          staff_id: string;
+          clock_in_at: string;
+          clock_out_at: string | null;
+          source: string;
+          note: string | null;
+          edited_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          staff_id: string;
+          clock_in_at?: string;
+          clock_out_at?: string | null;
+          source?: string;
+          note?: string | null;
+          edited_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["time_entries"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      time_clock_config: {
+        Row: {
+          id: boolean;
+          manager_pw_hash: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          manager_pw_hash?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["time_clock_config"]["Insert"]
+        >;
         Relationships: [];
       };
       clients: {
