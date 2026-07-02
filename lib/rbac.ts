@@ -6,6 +6,8 @@ export type Resource =
   | "handoffs"
   | "appointments"
   | "treatments"
+  | "products"
+  | "sales"
   | "staff";
 
 export type Action = "read" | "write";
@@ -22,6 +24,10 @@ const MATRIX: Record<Role, Record<Resource, Action[]>> = {
     handoffs: ["read", "write"],
     appointments: ["read", "write"],
     treatments: ["read"],
+    // Secretaries can ring up sales but not manage the product catalog, and
+    // voiding a sale is admin-only (enforced in the voidSale action).
+    products: ["read"],
+    sales: ["read", "write"],
     staff: [],
   },
   clinician: {
@@ -30,6 +36,8 @@ const MATRIX: Record<Role, Record<Resource, Action[]>> = {
     handoffs: ["read", "write"],
     appointments: ["read", "write"],
     treatments: ["read", "write"],
+    products: ["read", "write"],
+    sales: ["read", "write"],
     staff: [],
   },
   admin: {
@@ -38,6 +46,8 @@ const MATRIX: Record<Role, Record<Resource, Action[]>> = {
     handoffs: ["read", "write"],
     appointments: ["read", "write"],
     treatments: ["read", "write"],
+    products: ["read", "write"],
+    sales: ["read", "write"],
     staff: ["read", "write"],
   },
 };
@@ -59,6 +69,8 @@ export type IconName =
   | "CalendarDays"
   | "BellRing"
   | "Sparkles"
+  | "ShoppingCart"
+  | "Package"
   | "ShieldCheck"
   | "Clock"
   | "Settings";
@@ -122,6 +134,20 @@ export const NAV_ITEMS: NavItem[] = [
     icon: "Sparkles",
     section: "catalog",
     resource: "treatments",
+  },
+  {
+    href: "/pos",
+    labelKey: "pos",
+    icon: "ShoppingCart",
+    section: "catalog",
+    resource: "sales",
+  },
+  {
+    href: "/products",
+    labelKey: "products",
+    icon: "Package",
+    section: "catalog",
+    resource: "products",
   },
   {
     href: "/staff",

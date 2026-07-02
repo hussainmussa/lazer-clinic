@@ -46,6 +46,14 @@ export type PipelineStage =
   | "maintenance"
   | "dormant";
 export type CourseStatus = "active" | "completed" | "paused" | "cancelled";
+export type SaleStatus = "draft" | "completed" | "void";
+export type PaymentMethod =
+  | "cash"
+  | "bank_transfer"
+  | "check"
+  | "card"
+  | "bit";
+export type SaleItemKind = "product" | "service";
 
 export interface Database {
   public: {
@@ -546,6 +554,175 @@ export interface Database {
           },
         ];
       };
+      products: {
+        Row: {
+          id: string;
+          sku: string | null;
+          name_en: string;
+          name_he: string;
+          name_ar: string;
+          description: string | null;
+          /** Price in integer agorot (1 ₪ = 100 agorot). */
+          price_agorot: number;
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          sku?: string | null;
+          name_en: string;
+          name_he: string;
+          name_ar: string;
+          description?: string | null;
+          price_agorot: number;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["products"]["Insert"]>;
+        Relationships: [];
+      };
+      sales: {
+        Row: {
+          id: string;
+          /** null while draft; assigned (sequential) on completion. */
+          receipt_number: number | null;
+          client_id: string;
+          appointment_id: string | null;
+          staff_id: string | null;
+          status: SaleStatus;
+          subtotal_agorot: number;
+          discount_agorot: number;
+          total_agorot: number;
+          currency: string;
+          note: string | null;
+          created_at: string;
+          completed_at: string | null;
+          voided_at: string | null;
+          void_reason: string | null;
+        };
+        Insert: {
+          id?: string;
+          receipt_number?: number | null;
+          client_id: string;
+          appointment_id?: string | null;
+          staff_id?: string | null;
+          status?: SaleStatus;
+          subtotal_agorot?: number;
+          discount_agorot?: number;
+          total_agorot?: number;
+          currency?: string;
+          note?: string | null;
+          created_at?: string;
+          completed_at?: string | null;
+          voided_at?: string | null;
+          void_reason?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["sales"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "sales_client_id_fkey";
+            columns: ["client_id"];
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sales_appointment_id_fkey";
+            columns: ["appointment_id"];
+            referencedRelation: "appointments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sales_staff_id_fkey";
+            columns: ["staff_id"];
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sale_items: {
+        Row: {
+          id: string;
+          sale_id: string;
+          kind: SaleItemKind;
+          product_id: string | null;
+          treatment_id: string | null;
+          /** EN name captured at sale time (receipts read this, not live catalog). */
+          name_snapshot: string;
+          quantity: number;
+          unit_price_agorot: number;
+          line_discount_agorot: number;
+          /** quantity * unit_price_agorot - line_discount_agorot. */
+          line_total_agorot: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          sale_id: string;
+          kind: SaleItemKind;
+          product_id?: string | null;
+          treatment_id?: string | null;
+          name_snapshot: string;
+          quantity?: number;
+          unit_price_agorot: number;
+          line_discount_agorot?: number;
+          line_total_agorot: number;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["sale_items"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_sale_id_fkey";
+            columns: ["sale_id"];
+            referencedRelation: "sales";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sale_items_product_id_fkey";
+            columns: ["product_id"];
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sale_items_treatment_id_fkey";
+            columns: ["treatment_id"];
+            referencedRelation: "treatments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      payments: {
+        Row: {
+          id: string;
+          sale_id: string;
+          method: PaymentMethod;
+          amount_agorot: number;
+          reference: string | null;
+          card_last4: string | null;
+          check_number: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          sale_id: string;
+          method: PaymentMethod;
+          amount_agorot: number;
+          reference?: string | null;
+          card_last4?: string | null;
+          check_number?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["payments"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "payments_sale_id_fkey";
+            columns: ["sale_id"];
+            referencedRelation: "sales";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -556,6 +733,10 @@ export interface Database {
       is_active_staff: {
         Args: Record<string, never>;
         Returns: boolean;
+      };
+      next_receipt_number: {
+        Args: Record<string, never>;
+        Returns: number;
       };
     };
     Enums: Record<never, never>;
@@ -574,3 +755,7 @@ export type Appointment = Database["public"]["Tables"]["appointments"]["Row"];
 export type TreatmentCourse =
   Database["public"]["Tables"]["treatment_courses"]["Row"];
 export type FollowUp = Database["public"]["Tables"]["follow_ups"]["Row"];
+export type Product = Database["public"]["Tables"]["products"]["Row"];
+export type Sale = Database["public"]["Tables"]["sales"]["Row"];
+export type SaleItem = Database["public"]["Tables"]["sale_items"]["Row"];
+export type Payment = Database["public"]["Tables"]["payments"]["Row"];
