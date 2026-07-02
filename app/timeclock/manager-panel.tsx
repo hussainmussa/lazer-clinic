@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Loader2, Trash2, LogOut, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export function ManagerPanel({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const t = useTranslations("timeclock");
   const [password, setPassword] = useState("");
   const [authed, setAuthed] = useState(false);
   const [workers, setWorkers] = useState<ReportWorker[]>([]);
@@ -56,7 +58,7 @@ export function ManagerPanel({
         setAuthed(true);
         setWorkers(res.workers);
       } else {
-        toast.error("Wrong manager password.");
+        toast.error(t("wrongPassword"));
       }
     });
   }
@@ -77,7 +79,7 @@ export function ManagerPanel({
     >
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Manager — Timesheet (last 14 days)</DialogTitle>
+          <DialogTitle>{t("managerTitle")}</DialogTitle>
         </DialogHeader>
 
         {!authed ? (
@@ -91,12 +93,16 @@ export function ManagerPanel({
             <Input
               type="password"
               autoFocus
-              placeholder="Manager password"
+              placeholder={t("passwordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
             <Button type="submit" disabled={pending || !password}>
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Unlock"}
+              {pending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                t("unlock")
+              )}
             </Button>
           </form>
         ) : (
@@ -109,7 +115,7 @@ export function ManagerPanel({
                 onClick={() => load(password)}
               >
                 <RefreshCw className="mr-1.5 h-4 w-4" />
-                Refresh
+                {t("refresh")}
               </Button>
             </div>
             {workers.map((w) => (
@@ -139,6 +145,7 @@ function WorkerBlock({
   onChanged: () => void;
   busy: boolean;
 }) {
+  const t = useTranslations("timeclock");
   const [, startTransition] = useTransition();
 
   function act(fn: () => Promise<{ ok: boolean }>, okMsg: string) {
@@ -148,7 +155,7 @@ function WorkerBlock({
         toast.success(okMsg);
         onChanged();
       } else {
-        toast.error("Action failed.");
+        toast.error(t("actionFailed"));
       }
     });
   }
@@ -160,7 +167,7 @@ function WorkerBlock({
           <span className="font-medium">{worker.name}</span>
           {worker.isOpen && (
             <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-              Clocked in
+              {t("clockedInBadge")}
             </Badge>
           )}
         </div>
@@ -176,19 +183,19 @@ function WorkerBlock({
               onClick={() =>
                 act(
                   () => managerForceOut(password, worker.staffId),
-                  `${worker.name} clocked out`,
+                  t("workerClockedOut", { name: worker.name }),
                 )
               }
             >
               <LogOut className="mr-1 h-3.5 w-3.5" />
-              Force out
+              {t("forceOut")}
             </Button>
           )}
         </div>
       </div>
 
       {worker.entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No punches.</p>
+        <p className="text-sm text-muted-foreground">{t("noPunches")}</p>
       ) : (
         <ul className="divide-y text-sm">
           {worker.entries.map((e) => (
@@ -209,6 +216,7 @@ function EntryRow({
   password: string;
   act: (fn: () => Promise<{ ok: boolean }>, okMsg: string) => void;
 }) {
+  const t = useTranslations("timeclock");
   const [editing, setEditing] = useState(false);
   const [inVal, setInVal] = useState(toLocalInput(entry.clock_in_at));
   const [outVal, setOutVal] = useState(
@@ -222,7 +230,7 @@ function EntryRow({
           clock_in_at: new Date(inVal).toISOString(),
           clock_out_at: outVal ? new Date(outVal).toISOString() : null,
         }),
-      "Entry updated",
+      t("entryUpdated"),
     );
     setEditing(false);
   }
@@ -244,10 +252,10 @@ function EntryRow({
           onChange={(e) => setOutVal(e.target.value)}
         />
         <Button size="sm" onClick={save}>
-          Save
+          {t("save")}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-          Cancel
+          {t("cancel")}
         </Button>
       </li>
     );
@@ -260,10 +268,12 @@ function EntryRow({
         {entry.clock_out_at ? (
           fmt(entry.clock_out_at)
         ) : (
-          <span className="text-emerald-600">still in</span>
+          <span className="text-emerald-600">{t("stillIn")}</span>
         )}
         {entry.edited && (
-          <span className="ml-1 text-xs text-muted-foreground">(edited)</span>
+          <span className="ml-1 text-xs text-muted-foreground">
+            {t("edited")}
+          </span>
         )}
       </span>
       <div className="flex items-center gap-1">
@@ -271,13 +281,16 @@ function EntryRow({
           {formatDuration(entry.ms)}
         </span>
         <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-          Edit
+          {t("edit")}
         </Button>
         <Button
           size="sm"
           variant="ghost"
           onClick={() =>
-            act(() => managerDeleteEntry(password, entry.id), "Entry deleted")
+            act(
+              () => managerDeleteEntry(password, entry.id),
+              t("entryDeleted"),
+            )
           }
         >
           <Trash2 className="h-3.5 w-3.5 text-destructive" />

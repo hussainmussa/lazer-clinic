@@ -60,6 +60,7 @@ export type IconName =
   | "BellRing"
   | "Sparkles"
   | "ShieldCheck"
+  | "Clock"
   | "Settings";
 
 /** Sidebar groups — keys resolve to `nav.section*` translations. */
@@ -74,6 +75,8 @@ export interface NavItem {
   section: NavSection;
   /** Resource gating visibility; omit for pages everyone can see. */
   resource?: Resource;
+  /** Open in a new tab (e.g. the public kiosk, which lives outside the app shell). */
+  newTab?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -126,6 +129,12 @@ export const NAV_ITEMS: NavItem[] = [
     icon: "ShieldCheck",
     section: "admin",
     resource: "staff",
+  },
+  {
+    href: "/attendance",
+    labelKey: "timeclock",
+    icon: "Clock",
+    section: "admin",
   },
   { href: "/settings", labelKey: "settings", icon: "Settings", section: "admin" },
 ];

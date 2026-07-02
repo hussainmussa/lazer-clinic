@@ -134,6 +134,8 @@ export interface Database {
           /** Structured intake/screening answers captured by the bot (Phase 2). */
           intake: Json | null;
           consent_signed_at: string | null;
+          /** Gender for segregated-hours booking; null = unknown. */
+          gender: "male" | "female" | null;
         };
         Insert: {
           id?: string;
@@ -149,6 +151,7 @@ export interface Database {
           pipeline_stage?: PipelineStage;
           intake?: Json | null;
           consent_signed_at?: string | null;
+          gender?: "male" | "female" | null;
         };
         Update: Partial<Database["public"]["Tables"]["clients"]["Insert"]>;
         Relationships: [];
@@ -437,6 +440,28 @@ export interface Database {
         };
         Update: Partial<
           Database["public"]["Tables"]["clinic_closures"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      clinic_gender_windows: {
+        Row: {
+          id: string;
+          weekday: number;
+          start_time: string; // "HH:MM"
+          end_time: string;
+          gender: "male" | "female";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          weekday: number;
+          start_time: string;
+          end_time: string;
+          gender: "male" | "female";
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["clinic_gender_windows"]["Insert"]
         >;
         Relationships: [];
       };

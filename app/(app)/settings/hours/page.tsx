@@ -4,7 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionStaff } from "@/lib/auth";
 import { fetchSchedule } from "@/lib/clinic-hours";
 import { PageHeader } from "@/components/shared/page-header";
+import { Separator } from "@/components/ui/separator";
 import { HoursEditor } from "./hours-editor";
+import { GenderHoursEditor } from "./gender-hours";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,8 @@ export default async function HoursSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} description={t("description")} />
+      <GenderHoursEditor windows={schedule.genderWindows} />
+      <Separator />
       <HoursEditor hours={schedule.hours} closures={schedule.closures} />
     </div>
   );

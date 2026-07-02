@@ -10,7 +10,11 @@ import {
   scheduleSummary,
   israelDate,
   israelLocalToUtc,
+  weekdayOf,
+  hhmmToMin,
+  genderAt,
   type Schedule,
+  type Gender,
 } from "@/lib/clinic-hours";
 import type { Locale } from "@/types/database";
 
@@ -240,6 +244,7 @@ function systemPrompt(
     "SAFETY SCREENING: if the customer mentions ANY of these contraindications, do NOT book — call escalate_to_human with a clear reason/summary and tell them a clinician will follow up to advise safely: pregnancy; history of skin cancer or pre-cancerous lesions in the area; light-triggered seizures/epilepsy or a photosensitivity disorder (e.g. lupus); Roaccutane/isotretinoin use within the last ~2 months; active herpes, open wounds or fresh scars in the treatment area; a recent peel, retinoic-acid use or surgery in the area; photosensitizing medication (e.g. tetracycline antibiotics, certain NSAIDs); or recent sun exposure / artificial tanning on the area.",
     "PRECAUTIONS (you may still book, but note a clinician will confirm and a patch test may be done): breastfeeding, hormonal imbalance, history of keloid/hypertrophic scars, blood thinners or aspirin (aspirin is usually paused ~7 days before), significant vascular disorders, fillers/thread-lifts, or tattoos in the treatment area.",
     "BOOKING RULES — follow exactly:",
+    "• GENDER-SEPARATED HOURS: if the CLINIC SCHEDULE lists any 'Gender-reserved hours' (WOMEN only / MEN only windows), the clinic keeps women and men separate. You MUST know if the customer is male or female BEFORE offering times or booking: infer it (their grammatical forms / name / a gendered treatment) and call set_customer_gender as soon as you're sure. check_availability and offer_time_slots already return ONLY that gender's free times — never offer or book a time outside them. If a tool returns needs_gender / gender_needed, determine the gender, call set_customer_gender, then retry. If you genuinely cannot tell, ask the customer directly and politely before proceeding. When the schedule lists NO gender-reserved hours, ignore this rule.",
     "• To book you need three things: a treatment, a day, and a time. Track what the customer has ALREADY given across the whole conversation.",
     "• ONLY catalog treatments are bookable. If the customer asks for something NOT in the catalog — a consultation / استشارة / a service we don't list — do NOT call offer_time_slots, check_availability or book_appointment for it and do NOT walk them through picking a day or time. Tell them it's not something the booking system handles and call escalate_to_human so the team can arrange it.",
     "• Picking a time means the customer wants to book — BUT if they then say they're not ready, want the price/details first, or 'ما بدي احجز' / 'I don't want to book yet', they are NOT booking: do not book. And if you ALREADY created a booking this conversation and they then decline it like that, undo it — call list_my_appointments, cancel_appointment for the one you just made, and confirm it's cancelled. Never leave a booking the customer has backed out of.",
@@ -303,6 +308,7 @@ async function slotIsTaken(
 async function computeDayAvailability(
   date: string,
   schedule: Schedule,
+  gender: Gender | null = null,
 ): Promise<{
   open: boolean;
   openTime: string;
@@ -345,11 +351,17 @@ async function computeDayAvailability(
   };
   const pad = (n: number) => String(n).padStart(2, "0");
   const takenRanges = taken.map((t) => t.split("-").map(toMin));
+  const weekday = weekdayOf(date);
   const available: string[] = [];
   if (eff.open) {
     for (let m = toMin(eff.openTime); m < toMin(eff.closeTime); m += 30) {
       const clash = takenRanges.some(([s, e]) => m >= s && m < e);
-      if (!clash) available.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+      if (clash) continue;
+      // Gender-segregated hours: when the client's gender is known, hide slots
+      // reserved for the other gender. When unknown, show only mixed slots.
+      const designation = genderAt(schedule, weekday, m);
+      if (designation !== "any" && designation !== gender) continue;
+      available.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
     }
   }
   return {
@@ -404,6 +416,20 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
   // so the bot never offers or books on a closed day or outside hours.
   const schedule = await fetchSchedule(createAdminClient());
 
+  // The clinic may reserve some hours for women only / men only. We route the
+  // customer to the matching window using their stored gender (inferred/set via
+  // set_customer_gender). Held mutable so a mid-conversation set is honoured.
+  const hasGenderWindows = schedule.genderWindows.length > 0;
+  let clientGender: Gender | null = null;
+  {
+    const { data: c } = await createAdminClient()
+      .from("clients")
+      .select("gender")
+      .eq("id", clientId)
+      .maybeSingle();
+    clientGender = (c?.gender as Gender | null) ?? null;
+  }
+
   const checkAvailability = tool({
     description:
       "Check a given day's availability. Returns `available_times` (the FREE slots — taken ones are already removed), `taken_times`, whether the day is `open`, and its hours. Call this BEFORE offering times or confirming a booking, and only ever offer/confirm a time from `available_times`.",
@@ -411,8 +437,16 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       date: z.string().describe("The day to check, as an ISO date e.g. 2026-06-10."),
     }),
     execute: async ({ date }) => {
+      if (hasGenderWindows && !clientGender) {
+        return {
+          date,
+          needs_gender: true,
+          instruction:
+            "The clinic reserves separate hours for women and men, so you must know whether the customer is male or female before showing times. Determine it (from their words/name) and call set_customer_gender, then check again.",
+        };
+      }
       const { open, openTime, closeTime, reason, taken, available } =
-        await computeDayAvailability(date, schedule);
+        await computeDayAvailability(date, schedule, clientGender);
       return {
         date,
         open,
@@ -441,7 +475,19 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
     execute: async ({ treatment_slug, date, prompt }) => {
       const t = treatments.find((x) => x.slug === treatment_slug);
       if (!t) return { ok: false, error: "unknown_treatment" };
-      const { open, available } = await computeDayAvailability(date, schedule);
+      if (hasGenderWindows && !clientGender) {
+        return {
+          ok: false,
+          needs_gender: true,
+          instruction:
+            "The clinic reserves separate hours for women and men. Find out if the customer is male or female, call set_customer_gender, then offer times — the list must only include their gender's hours.",
+        };
+      }
+      const { open, available } = await computeDayAvailability(
+        date,
+        schedule,
+        clientGender,
+      );
       if (!open) {
         return {
           ok: false,
@@ -502,6 +548,12 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
         .string()
         .optional()
         .describe("Treatment area / body parts, e.g. legs, underarms, full face."),
+      gender: z
+        .enum(["male", "female"])
+        .optional()
+        .describe(
+          "The customer's gender, if known — required to book into gender-segregated clinic hours.",
+        ),
       intake_notes: z
         .string()
         .optional()
@@ -515,6 +567,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       customer_name,
       fitzpatrick_type,
       area,
+      gender,
       intake_notes,
     }) => {
       const t = treatments.find((x) => x.slug === treatment_slug);
@@ -546,6 +599,42 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
           error: "outside_hours",
           opening_hours: `${eff.openTime}-${eff.closeTime}`,
         };
+      }
+
+      // If the model passed a gender, adopt/persist it before the window check.
+      if (gender && gender !== clientGender) {
+        clientGender = gender;
+        await createAdminClient()
+          .from("clients")
+          .update({ gender })
+          .eq("id", clientId);
+      }
+
+      // Gender-segregated hours: the whole appointment span must stay inside the
+      // customer's own gender window (or fully mixed time). Reject a cross-over
+      // into the other gender's hours, or booking a gendered slot with unknown gender.
+      if (hasGenderWindows) {
+        const weekday = weekdayOf(israelDate(when));
+        const startMin = hhmmToMin(startHHMM);
+        const endMin = startMin + t.duration_min;
+        const conflicting = schedule.genderWindows.find(
+          (w) =>
+            w.weekday === weekday &&
+            hhmmToMin(w.start_time) < endMin &&
+            hhmmToMin(w.end_time) > startMin &&
+            w.gender !== clientGender,
+        );
+        if (conflicting) {
+          return {
+            ok: false,
+            error: clientGender ? "wrong_gender_hours" : "gender_needed",
+            reserved_for: conflicting.gender,
+            window: `${conflicting.start_time}-${conflicting.end_time}`,
+            instruction: clientGender
+              ? "That time is reserved for the other gender. Offer a time inside the customer's own gender's hours instead."
+              : "Determine the customer's gender, call set_customer_gender, then book a time within their gender's hours.",
+          };
+        }
       }
 
       const supabase = createAdminClient();
@@ -614,6 +703,24 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
         duration_min: t.duration_min,
         prep_instructions: t.prep_instructions ?? "",
       };
+    },
+  });
+
+  const setCustomerGender = tool({
+    description:
+      "Record whether the customer is male or female. Call this as soon as you can tell (from their grammatical forms, name, or a gendered treatment) — it is REQUIRED before offering times or booking when the clinic has separate women's/men's hours. Only set it when you are confident.",
+    inputSchema: z.object({
+      gender: z
+        .enum(["male", "female"])
+        .describe("The customer's gender."),
+    }),
+    execute: async ({ gender }) => {
+      clientGender = gender;
+      await createAdminClient()
+        .from("clients")
+        .update({ gender })
+        .eq("id", clientId);
+      return { ok: true, gender };
     },
   });
 
@@ -786,6 +893,33 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       if (await slotIsTaken(supabase, when, appt.duration_min, appt.id)) {
         return { ok: false, error: "slot_taken" };
       }
+      // Keep the move inside the customer's gender window (segregated hours).
+      if (hasGenderWindows) {
+        const hhmm = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Jerusalem",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        });
+        const startMin = hhmmToMin(hhmm.format(when));
+        const endMin = startMin + appt.duration_min;
+        const weekday = weekdayOf(israelDate(when));
+        const conflicting = schedule.genderWindows.find(
+          (w) =>
+            w.weekday === weekday &&
+            hhmmToMin(w.start_time) < endMin &&
+            hhmmToMin(w.end_time) > startMin &&
+            w.gender !== clientGender,
+        );
+        if (conflicting) {
+          return {
+            ok: false,
+            error: clientGender ? "wrong_gender_hours" : "gender_needed",
+            reserved_for: conflicting.gender,
+            window: `${conflicting.start_time}-${conflicting.end_time}`,
+          };
+        }
+      }
       const { error } = await supabase
         .from("appointments")
         .update({ scheduled_at: when.toISOString() })
@@ -913,6 +1047,7 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       tools: {
         check_availability: checkAvailability,
         offer_time_slots: offerTimeSlots,
+        set_customer_gender: setCustomerGender,
         book_appointment: bookAppointment,
         list_my_appointments: listMyAppointments,
         cancel_appointment: cancelAppointment,

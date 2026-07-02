@@ -44,6 +44,7 @@ export async function updateClientProfile(
     status: ClientStatus;
     preferred_language?: Locale | null;
     fitzpatrick_type?: string | null;
+    gender?: "male" | "female" | null;
   },
 ): Promise<ActionResult> {
   // Note: `notes` is intentionally not touched here — it's an append-only log
@@ -57,6 +58,7 @@ export async function updateClientProfile(
       status: input.status,
       preferred_language: input.preferred_language ?? null,
       fitzpatrick_type: input.fitzpatrick_type || null,
+      gender: input.gender ?? null,
     })
     .eq("id", id);
 

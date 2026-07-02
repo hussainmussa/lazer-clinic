@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import {
   BellRing,
   CalendarDays,
+  Clock,
   Inbox,
   LayoutDashboard,
   MessageSquare,
@@ -33,6 +34,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   BellRing,
   Sparkles,
   ShieldCheck,
+  Clock,
   Settings,
 };
 
@@ -74,6 +76,8 @@ export function Nav({
                   key={item.href}
                   href={item.href}
                   onClick={onNavigate}
+                  target={item.newTab ? "_blank" : undefined}
+                  rel={item.newTab ? "noopener noreferrer" : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",

@@ -23,9 +23,20 @@ export interface Closure {
   close_time: string | null;
   reason: string | null;
 }
+export type Gender = "male" | "female";
+
+/** A slice of a weekday reserved for one gender ("HH:MM"; weekday 0 = Sunday). */
+export interface GenderWindow {
+  id: string;
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  gender: Gender;
+}
 export interface Schedule {
   hours: DayHours[];
   closures: Closure[];
+  genderWindows: GenderWindow[];
 }
 export interface EffectiveHours {
   open: boolean;
@@ -91,7 +102,7 @@ export function weekdayOf(date: string): number {
 export async function fetchSchedule(supabase: DB): Promise<Schedule> {
   try {
     const today = israelDate(new Date());
-    const [h, c] = await Promise.all([
+    const [h, c, g] = await Promise.all([
       supabase
         .from("clinic_hours")
         .select("weekday, is_open, open_time, close_time")
@@ -101,13 +112,58 @@ export async function fetchSchedule(supabase: DB): Promise<Schedule> {
         .select("id, start_date, end_date, open_time, close_time, reason")
         .gte("end_date", today)
         .order("start_date"),
+      supabase
+        .from("clinic_gender_windows")
+        .select("id, weekday, start_time, end_time, gender")
+        .order("weekday")
+        .order("start_time"),
     ]);
     const hours =
       h.data && h.data.length === 7 ? (h.data as DayHours[]) : DEFAULT_HOURS;
-    return { hours, closures: (c.data as Closure[]) ?? [] };
+    return {
+      hours,
+      closures: (c.data as Closure[]) ?? [],
+      genderWindows: (g.data as GenderWindow[]) ?? [],
+    };
   } catch {
-    return { hours: DEFAULT_HOURS, closures: [] };
+    return { hours: DEFAULT_HOURS, closures: [], genderWindows: [] };
   }
+}
+
+/** "HH:MM" → minutes since midnight. */
+export function hhmmToMin(s: string): number {
+  const [h, m] = s.split(":").map(Number);
+  return h * 60 + m;
+}
+
+/**
+ * Who may be at the clinic at a given weekday + minute-of-day: a specific gender
+ * if a gender window covers it, otherwise "any" (mixed / everyone).
+ */
+export function genderAt(
+  schedule: Schedule,
+  weekday: number,
+  minutes: number,
+): Gender | "any" {
+  const w = schedule.genderWindows.find(
+    (x) =>
+      x.weekday === weekday &&
+      minutes >= hhmmToMin(x.start_time) &&
+      minutes < hhmmToMin(x.end_time),
+  );
+  return w ? w.gender : "any";
+}
+
+/** True if a client of `gender` may book a slot at this weekday+minute. */
+export function slotAllowsGender(
+  schedule: Schedule,
+  weekday: number,
+  minutes: number,
+  gender: Gender | null,
+): boolean {
+  const designation = genderAt(schedule, weekday, minutes);
+  if (designation === "any") return true;
+  return designation === gender;
 }
 
 /** Effective open hours for a given "YYYY-MM-DD" date. */
@@ -163,5 +219,18 @@ export function scheduleSummary(schedule: Schedule): string {
         })
         .join("; ")
     : "none";
-  return `Weekly hours — ${weekly}. Upcoming days off / special hours — ${closures}.`;
+  const gendered = schedule.genderWindows.length
+    ? [...schedule.genderWindows]
+        .sort((a, b) =>
+          a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
+        )
+        .map(
+          (w) =>
+            `${DAY_NAMES[w.weekday]} ${w.start_time}-${w.end_time} ${
+              w.gender === "female" ? "WOMEN only" : "MEN only"
+            }`,
+        )
+        .join("; ")
+    : "none";
+  return `Weekly hours — ${weekly}. Upcoming days off / special hours — ${closures}. Gender-reserved hours — ${gendered}.`;
 }

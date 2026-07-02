@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Clock, LogIn, LogOut, ShieldCheck, Delete } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,12 +24,13 @@ export type KioskWorker = {
   clockedInSince: string | null;
 };
 
-const PUNCH_ERRORS: Record<string, string> = {
-  bad_pin: "Wrong PIN. Try again.",
-  no_pin: "No PIN set for you yet — ask the manager.",
-  already_in: "You're already clocked in.",
-  not_in: "You're not clocked in.",
-  unknown: "Something went wrong. Try again.",
+/** PunchResult error code → i18n key under the `timeclock` namespace. */
+const PUNCH_ERROR_KEYS: Record<string, string> = {
+  bad_pin: "errBadPin",
+  no_pin: "errNoPin",
+  already_in: "errAlreadyIn",
+  not_in: "errNotIn",
+  unknown: "errUnknown",
 };
 
 function timeOnly(iso: string): string {
@@ -40,10 +42,14 @@ function timeOnly(iso: string): string {
 
 export function TimeclockKiosk({
   initialWorkers,
+  embedded = false,
 }: {
   initialWorkers: KioskWorker[];
+  /** Rendered inside the CRM shell (as a nav tab) rather than the full-screen tablet kiosk. */
+  embedded?: boolean;
 }) {
   const router = useRouter();
+  const t = useTranslations("timeclock");
   const [now, setNow] = useState(() => Date.now());
   const [target, setTarget] = useState<{
     worker: KioskWorker;
@@ -58,13 +64,24 @@ export function TimeclockKiosk({
   }, []);
 
   return (
-    <div className="min-h-dvh bg-muted/30 p-4 sm:p-8">
-      <div className="mx-auto max-w-3xl">
-        <header className="mb-6 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-semibold">Time Clock</h1>
-          </div>
+    <div
+      className={cn(
+        !embedded && "min-h-dvh bg-muted/30 p-4 sm:p-8",
+      )}
+    >
+      <div className={cn(!embedded && "mx-auto max-w-3xl")}>
+        <header
+          className={cn(
+            "mb-6 flex items-center gap-3",
+            embedded ? "justify-end" : "justify-between",
+          )}
+        >
+          {!embedded && (
+            <div className="flex items-center gap-2">
+              <Clock className="h-6 w-6 text-primary" />
+              <h1 className="text-xl font-semibold">{t("title")}</h1>
+            </div>
+          )}
           <div className="flex items-center gap-3">
             <span className="tabular-nums text-lg font-medium text-muted-foreground">
               {new Date(now).toLocaleTimeString([], {
@@ -78,14 +95,14 @@ export function TimeclockKiosk({
               onClick={() => setManagerOpen(true)}
             >
               <ShieldCheck className="mr-1.5 h-4 w-4" />
-              Manager
+              {t("manager")}
             </Button>
           </div>
         </header>
 
         {initialWorkers.length === 0 ? (
           <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
-            No active staff. Add staff in the CRM first.
+            {t("noStaff")}
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -103,10 +120,10 @@ export function TimeclockKiosk({
                     <span className="text-lg font-medium">{w.name}</span>
                     {inSince ? (
                       <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-500/20 dark:text-emerald-300">
-                        In · {timeOnly(inSince)}
+                        {t("inSince", { time: timeOnly(inSince) })}
                       </Badge>
                     ) : (
-                      <Badge variant="secondary">Out</Badge>
+                      <Badge variant="secondary">{t("out")}</Badge>
                     )}
                   </div>
                   <div className="flex gap-2">
@@ -116,7 +133,7 @@ export function TimeclockKiosk({
                       onClick={() => setTarget({ worker: w, action: "in" })}
                     >
                       <LogIn className="mr-1.5 h-4 w-4" />
-                      Enter
+                      {t("enter")}
                     </Button>
                     <Button
                       className="flex-1"
@@ -125,7 +142,7 @@ export function TimeclockKiosk({
                       onClick={() => setTarget({ worker: w, action: "out" })}
                     >
                       <LogOut className="mr-1.5 h-4 w-4" />
-                      Exit
+                      {t("exit")}
                     </Button>
                   </div>
                 </li>
@@ -163,6 +180,7 @@ function PinDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const t = useTranslations("timeclock");
   const [pin, setPin] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -171,11 +189,14 @@ function PinDialog({
       const res = await punch(worker.id, value, action);
       if (res.ok) {
         toast.success(
-          `${res.name} clocked ${res.action === "in" ? "in" : "out"} at ${timeOnly(res.at)}`,
+          t(res.action === "in" ? "clockedIn" : "clockedOut", {
+            name: res.name,
+            time: timeOnly(res.at),
+          }),
         );
         onDone();
       } else {
-        toast.error(PUNCH_ERRORS[res.error] ?? PUNCH_ERRORS.unknown);
+        toast.error(t(PUNCH_ERROR_KEYS[res.error] ?? "errUnknown"));
         setPin("");
       }
     });
@@ -195,11 +216,11 @@ function PinDialog({
       <DialogContent className="max-w-xs">
         <DialogHeader>
           <DialogTitle className="text-center">
-            {worker.name} — {action === "in" ? "Enter" : "Exit"}
+            {worker.name} — {action === "in" ? t("enter") : t("exit")}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="mb-2 flex justify-center gap-2" aria-label="PIN">
+        <div className="mb-2 flex justify-center gap-2" aria-label={t("pinAria")}>
           {Array.from({ length: 6 }).map((_, i) => (
             <span
               key={i}
@@ -228,7 +249,7 @@ function PinDialog({
             className="h-14"
             disabled={pending || pin.length === 0}
             onClick={() => setPin((p) => p.slice(0, -1))}
-            aria-label="Delete"
+            aria-label={t("deleteAria")}
           >
             <Delete className="h-5 w-5" />
           </Button>
@@ -245,7 +266,7 @@ function PinDialog({
             disabled={pending || pin.length < 4}
             onClick={() => submit(pin)}
           >
-            OK
+            {t("ok")}
           </Button>
         </div>
       </DialogContent>

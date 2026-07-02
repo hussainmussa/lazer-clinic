@@ -47,7 +47,8 @@
     "sectionCatalog": "קטלוג",
     "sectionAdmin": "ניהול",
     "conversations": "צ׳אטים",
-    "notifications": "תזכורות"
+    "notifications": "תזכורות",
+    "timeclock": "שעון נוכחות"
   },
   "auth": {
     "title": "כניסה",
@@ -152,7 +153,10 @@
     "deleteClient": "מחיקת לקוח",
     "deleteConfirmTitle": "למחוק את הלקוח?",
     "deleteConfirmBody": "פעולה זו תמחק לצמיתות את {name} ואת כל השיחות, ההודעות והתורים שלו. לא ניתן לבטל את הפעולה.",
-    "clientDeleted": "הלקוח נמחק"
+    "clientDeleted": "הלקוח נמחק",
+    "gender": "מין",
+    "genderMale": "זכר",
+    "genderFemale": "נקבה"
   },
   "handling": {
     "title": "ניהול",
@@ -447,5 +451,59 @@
       "sent": "נשלח",
       "failed": "נכשל"
     }
+  },
+  "timeclock": {
+    "title": "שעון נוכחות",
+    "pageDescription": "עובדים מדווחים כניסה ויציאה, וצפייה בשעות.",
+    "manager": "מנהל",
+    "noStaff": "אין עובדים פעילים. הוסף עובדים במערכת קודם.",
+    "inSince": "נכנס · {time}",
+    "out": "בחוץ",
+    "enter": "כניסה",
+    "exit": "יציאה",
+    "ok": "אישור",
+    "deleteAria": "מחיקה",
+    "pinAria": "קוד",
+    "clockedIn": "{name} רשם כניסה בשעה {time}",
+    "clockedOut": "{name} רשם יציאה בשעה {time}",
+    "errBadPin": "קוד שגוי. נסה שוב.",
+    "errNoPin": "עדיין לא הוגדר לך קוד — פנה למנהל.",
+    "errAlreadyIn": "כבר רשמת כניסה.",
+    "errNotIn": "לא רשמת כניסה.",
+    "errUnknown": "משהו השתבש. נסה שוב.",
+    "managerTitle": "מנהל — דוח שעות (14 ימים אחרונים)",
+    "wrongPassword": "סיסמת מנהל שגויה.",
+    "passwordPlaceholder": "סיסמת מנהל",
+    "unlock": "פתח",
+    "refresh": "רענן",
+    "clockedInBadge": "בפנים",
+    "forceOut": "יציאה כפויה",
+    "noPunches": "אין רישומים.",
+    "stillIn": "עדיין בפנים",
+    "edited": "(נערך)",
+    "save": "שמור",
+    "cancel": "ביטול",
+    "edit": "עריכה",
+    "entryUpdated": "הרישום עודכן",
+    "entryDeleted": "הרישום נמחק",
+    "workerClockedOut": "{name} רשם יציאה",
+    "actionFailed": "הפעולה נכשלה."
+  },
+  "genderHours": {
+    "title": "שעות לנשים / לגברים",
+    "description": "שמור חלק מהשבוע לנשים בלבד או לגברים בלבד. הזמנות מנותבות אוטומטית לחלון המתאים; שעות שלא נשמרו נשארות מעורבות.",
+    "women": "נשים",
+    "men": "גברים",
+    "forGender": "עבור",
+    "day": "יום",
+    "start": "התחלה",
+    "end": "סיום",
+    "add": "הוסף חלון",
+    "none": "אין שעות שמורות — כל השבוע מעורב.",
+    "womenOnly": "לנשים בלבד",
+    "menOnly": "לגברים בלבד",
+    "badRange": "שעת הסיום חייבת להיות אחרי שעת ההתחלה.",
+    "added": "שעות שמורות נוספו",
+    "removed": "שעות שמורות הוסרו"
   }
 }

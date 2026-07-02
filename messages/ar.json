@@ -47,7 +47,8 @@
     "sectionCatalog": "الكتالوج",
     "sectionAdmin": "الإدارة",
     "conversations": "المحادثات",
-    "notifications": "التذكيرات"
+    "notifications": "التذكيرات",
+    "timeclock": "ساعة الدوام"
   },
   "auth": {
     "title": "تسجيل الدخول",
@@ -152,7 +153,10 @@
     "deleteClient": "حذف العميل",
     "deleteConfirmTitle": "حذف هذا العميل؟",
     "deleteConfirmBody": "سيؤدي هذا إلى حذف {name} وجميع محادثاته ورسائله ومواعيده نهائيًا. لا يمكن التراجع عن هذا الإجراء.",
-    "clientDeleted": "تم حذف العميل"
+    "clientDeleted": "تم حذف العميل",
+    "gender": "الجنس",
+    "genderMale": "ذكر",
+    "genderFemale": "أنثى"
   },
   "handling": {
     "title": "الإدارة",
@@ -447,5 +451,59 @@
       "sent": "أُرسل",
       "failed": "فشل"
     }
+  },
+  "timeclock": {
+    "title": "ساعة الدوام",
+    "pageDescription": "تسجيل دخول وخروج الموظفين وعرض ساعات العمل.",
+    "manager": "المدير",
+    "noStaff": "لا يوجد موظفون نشطون. أضف موظفين في النظام أولاً.",
+    "inSince": "دخول · {time}",
+    "out": "خارج",
+    "enter": "دخول",
+    "exit": "خروج",
+    "ok": "موافق",
+    "deleteAria": "حذف",
+    "pinAria": "الرمز",
+    "clockedIn": "سجّل {name} الدخول الساعة {time}",
+    "clockedOut": "سجّل {name} الخروج الساعة {time}",
+    "errBadPin": "رمز خاطئ. حاول مرة أخرى.",
+    "errNoPin": "لم يتم تعيين رمز لك بعد — اسأل المدير.",
+    "errAlreadyIn": "لقد سجّلت الدخول بالفعل.",
+    "errNotIn": "لم تسجّل الدخول.",
+    "errUnknown": "حدث خطأ ما. حاول مرة أخرى.",
+    "managerTitle": "المدير — كشف الساعات (آخر 14 يومًا)",
+    "wrongPassword": "كلمة مرور المدير خاطئة.",
+    "passwordPlaceholder": "كلمة مرور المدير",
+    "unlock": "فتح",
+    "refresh": "تحديث",
+    "clockedInBadge": "مسجّل دخول",
+    "forceOut": "خروج إجباري",
+    "noPunches": "لا توجد تسجيلات.",
+    "stillIn": "لا يزال بالداخل",
+    "edited": "(مُعدّل)",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "edit": "تعديل",
+    "entryUpdated": "تم تحديث التسجيل",
+    "entryDeleted": "تم حذف التسجيل",
+    "workerClockedOut": "سجّل {name} الخروج",
+    "actionFailed": "فشلت العملية."
+  },
+  "genderHours": {
+    "title": "ساعات النساء / الرجال",
+    "description": "احجز جزءًا من الأسبوع للنساء فقط أو للرجال فقط. تُوجّه الحجوزات تلقائيًا إلى الفترة المناسبة؛ والأوقات غير المحجوزة تبقى مختلطة.",
+    "women": "نساء",
+    "men": "رجال",
+    "forGender": "لـ",
+    "day": "اليوم",
+    "start": "البداية",
+    "end": "النهاية",
+    "add": "أضف فترة",
+    "none": "لا توجد ساعات محجوزة — الأسبوع كله مختلط.",
+    "womenOnly": "للنساء فقط",
+    "menOnly": "للرجال فقط",
+    "badRange": "يجب أن تكون ساعة النهاية بعد ساعة البداية.",
+    "added": "تمت إضافة الساعات",
+    "removed": "تمت إزالة الساعات"
   }
 }

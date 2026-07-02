@@ -47,7 +47,8 @@
     "sectionCatalog": "Catalog",
     "sectionAdmin": "Administration",
     "conversations": "Chats",
-    "notifications": "Reminders"
+    "notifications": "Reminders",
+    "timeclock": "Time Clock"
   },
   "auth": {
     "title": "Sign in",
@@ -152,7 +153,10 @@
     "deleteClient": "Delete client",
     "deleteConfirmTitle": "Delete this client?",
     "deleteConfirmBody": "This permanently deletes {name} and all their conversations, messages and appointments. This cannot be undone.",
-    "clientDeleted": "Client deleted"
+    "clientDeleted": "Client deleted",
+    "gender": "Gender",
+    "genderMale": "Male",
+    "genderFemale": "Female"
   },
   "handling": {
     "title": "Handling",
@@ -447,5 +451,59 @@
       "sent": "Sent",
       "failed": "Failed"
     }
+  },
+  "timeclock": {
+    "title": "Time Clock",
+    "pageDescription": "Staff clock in and out, and view hours.",
+    "manager": "Manager",
+    "noStaff": "No active staff. Add staff in the CRM first.",
+    "inSince": "In · {time}",
+    "out": "Out",
+    "enter": "Enter",
+    "exit": "Exit",
+    "ok": "OK",
+    "deleteAria": "Delete",
+    "pinAria": "PIN",
+    "clockedIn": "{name} clocked in at {time}",
+    "clockedOut": "{name} clocked out at {time}",
+    "errBadPin": "Wrong PIN. Try again.",
+    "errNoPin": "No PIN set for you yet — ask the manager.",
+    "errAlreadyIn": "You are already clocked in.",
+    "errNotIn": "You are not clocked in.",
+    "errUnknown": "Something went wrong. Try again.",
+    "managerTitle": "Manager — Timesheet (last 14 days)",
+    "wrongPassword": "Wrong manager password.",
+    "passwordPlaceholder": "Manager password",
+    "unlock": "Unlock",
+    "refresh": "Refresh",
+    "clockedInBadge": "Clocked in",
+    "forceOut": "Force out",
+    "noPunches": "No punches.",
+    "stillIn": "still in",
+    "edited": "(edited)",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "entryUpdated": "Entry updated",
+    "entryDeleted": "Entry deleted",
+    "workerClockedOut": "{name} clocked out",
+    "actionFailed": "Action failed."
+  },
+  "genderHours": {
+    "title": "Women’s / Men’s hours",
+    "description": "Reserve parts of the week for women only or men only. Bookings are routed to the matching window automatically; unreserved times stay mixed.",
+    "women": "Women",
+    "men": "Men",
+    "forGender": "For",
+    "day": "Day",
+    "start": "Start",
+    "end": "End",
+    "add": "Add window",
+    "none": "No reserved hours — the whole week is mixed.",
+    "womenOnly": "Women only",
+    "menOnly": "Men only",
+    "badRange": "End time must be after start time.",
+    "added": "Reserved hours added",
+    "removed": "Reserved hours removed"
   }
 }

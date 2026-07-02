@@ -59,3 +59,39 @@ export async function deleteClosure(id: string): Promise<ScheduleActionResult> {
   revalidatePath("/settings/hours");
   return { ok: true };
 }
+
+export async function addGenderWindow(input: {
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  gender: "male" | "female";
+}): Promise<ScheduleActionResult> {
+  if (!(await requireAdmin())) return { error: "forbidden" };
+  const { weekday, start_time, end_time, gender } = input;
+  if (weekday < 0 || weekday > 6) return { error: "bad_weekday" };
+  if (!start_time || !end_time || start_time >= end_time) {
+    return { error: "bad_time_range" };
+  }
+  if (gender !== "male" && gender !== "female") return { error: "bad_gender" };
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("clinic_gender_windows")
+    .insert({ weekday, start_time, end_time, gender });
+  if (error) return { error: error.message };
+  revalidatePath("/settings/hours");
+  return { ok: true };
+}
+
+export async function deleteGenderWindow(
+  id: string,
+): Promise<ScheduleActionResult> {
+  if (!(await requireAdmin())) return { error: "forbidden" };
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("clinic_gender_windows")
+    .delete()
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/settings/hours");
+  return { ok: true };
+}
