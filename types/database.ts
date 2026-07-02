@@ -546,6 +546,69 @@ export interface Database {
           },
         ];
       };
+      session_notes: {
+        Row: {
+          id: string;
+          client_id: string;
+          /** The appointment/session this note documents (null for walk-ins). */
+          appointment_id: string | null;
+          treatment_id: string | null;
+          session_date: string;
+          /** Free-text: what was done / clinician remarks. */
+          note: string | null;
+          area_treated: string | null;
+          /** Device / energy / fluence / spot size used. */
+          device_settings: string | null;
+          /** Client reaction / skin response observed. */
+          skin_reaction: string | null;
+          /** Products applied / aftercare given. */
+          aftercare: string | null;
+          /** Guidance for the next session. */
+          next_guidance: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          appointment_id?: string | null;
+          treatment_id?: string | null;
+          session_date?: string;
+          note?: string | null;
+          area_treated?: string | null;
+          device_settings?: string | null;
+          skin_reaction?: string | null;
+          aftercare?: string | null;
+          next_guidance?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["session_notes"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "session_notes_client_id_fkey";
+            columns: ["client_id"];
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_notes_appointment_id_fkey";
+            columns: ["appointment_id"];
+            referencedRelation: "appointments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_notes_treatment_id_fkey";
+            columns: ["treatment_id"];
+            referencedRelation: "treatments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -574,3 +637,5 @@ export type Appointment = Database["public"]["Tables"]["appointments"]["Row"];
 export type TreatmentCourse =
   Database["public"]["Tables"]["treatment_courses"]["Row"];
 export type FollowUp = Database["public"]["Tables"]["follow_ups"]["Row"];
+export type SessionNote =
+  Database["public"]["Tables"]["session_notes"]["Row"];

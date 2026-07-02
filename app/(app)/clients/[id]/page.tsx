@@ -15,6 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { can } from "@/lib/rbac";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -23,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  appointmentStatusStyle,
   clientStatusStyle,
   conversationStatusStyle,
 } from "@/lib/status-styles";
@@ -35,6 +36,7 @@ import type {
   Conversation,
   FollowUp,
   Locale,
+  SessionNote,
   Treatment,
   TreatmentCourse,
 } from "@/types/database";
@@ -43,6 +45,7 @@ import { EditProfileDialog } from "./edit-profile-dialog";
 import { DeleteClientButton } from "./delete-client-button";
 import { NoteForm } from "./note-form";
 import { ClientHandling } from "./client-handling";
+import { SessionHistory, type SessionRow } from "./session-history";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +56,7 @@ type ConversationRow = Pick<
 
 type AppointmentRow = Pick<
   Appointment,
-  "id" | "status" | "scheduled_at" | "duration_min"
+  "id" | "status" | "scheduled_at" | "duration_min" | "treatment_id"
 > & {
   treatment: Pick<
     Treatment,
@@ -127,7 +130,6 @@ export default async function ClientDetailPage({
   const tc = await getTranslations("common");
   const tl = await getTranslations("languages");
   const tConv = await getTranslations("conversation");
-  const tAppt = await getTranslations("appointments");
   const locale = (await getLocale()) as Locale;
 
   const { data: client } = await supabase
@@ -155,7 +157,7 @@ export default async function ClientDetailPage({
     supabase
       .from("appointments")
       .select(
-        "id, status, scheduled_at, duration_min, treatment:treatments(name_en, name_he, name_ar, prep_instructions)",
+        "id, status, scheduled_at, duration_min, treatment_id, treatment:treatments(name_en, name_he, name_ar, prep_instructions)",
       )
       .eq("client_id", id)
       .order("scheduled_at", { ascending: false })
@@ -230,6 +232,35 @@ export default async function ClientDetailPage({
   // (the server action enforces it too).
   const staff = await getSessionStaff();
   const isAdmin = staff?.role === "admin";
+  // Session notes are clinical — only staff who can write treatments (clinician
+  // / admin) get the add/edit affordance (the server action enforces it too).
+  const canWriteSessionNotes = staff ? can(staff.role, "treatments", "write") : false;
+
+  // Per-session treatment notes live in a RLS-locked table (no policies), so we
+  // read them with the admin client and tolerate the table not existing yet
+  // (pre-migration), like fetchSchedule does.
+  const notesByAppointment: Record<string, SessionNote> = {};
+  try {
+    const { data: sessionNotes } = await createAdminClient()
+      .from("session_notes")
+      .select("*")
+      .eq("client_id", id)
+      .returns<SessionNote[]>();
+    for (const n of sessionNotes ?? []) {
+      if (n.appointment_id) notesByAppointment[n.appointment_id] = n;
+    }
+  } catch {
+    // table not migrated yet — leave notes empty
+  }
+
+  const sessionRows: SessionRow[] = appointments.map((a) => ({
+    id: a.id,
+    status: a.status,
+    scheduled_at: a.scheduled_at,
+    duration_min: a.duration_min,
+    treatment_id: a.treatment_id,
+    treatmentName: a.treatment?.[`name_${locale}`] ?? tc("none"),
+  }));
 
   return (
     <div className="space-y-6">
@@ -446,39 +477,12 @@ export default async function ClientDetailPage({
             </Card>
           </div>
 
-          <Card>
-            <CardContent className="pt-6">
-              {appointments.length === 0 ? (
-                <EmptyState
-                  icon={CalendarDays}
-                  title={t("noAppointments")}
-                  className="border-0 py-6"
-                />
-              ) : (
-                <ul className="divide-y">
-                  {appointments.map((a) => (
-                    <li
-                      key={a.id}
-                      className="flex items-center justify-between gap-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
-                          {a.treatment?.[`name_${locale}`] ?? tc("none")}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {formatDateTime(a.scheduled_at, locale)} ·{" "}
-                          {a.duration_min} {tc("minutes")}
-                        </p>
-                      </div>
-                      <Badge className={cn(appointmentStatusStyle[a.status])}>
-                        {tAppt(`status.${a.status}`)}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+          <SessionHistory
+            clientId={client.id}
+            sessions={sessionRows}
+            notesByAppointment={notesByAppointment}
+            canWrite={canWriteSessionNotes}
+          />
         </TabsContent>
       </Tabs>
     </div>

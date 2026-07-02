@@ -201,6 +201,32 @@
     "consentNone": "No consent on file",
     "saved": "Saved."
   },
+  "sessionNotes": {
+    "noSessions": "No sessions yet. Notes appear here once appointments are booked.",
+    "noNote": "No session note yet.",
+    "add": "Add note",
+    "edit": "Edit note",
+    "dialogTitle": "Session note",
+    "saved": "Session note saved.",
+    "deleted": "Session note deleted.",
+    "emptyError": "Fill in at least one field.",
+    "field": {
+      "note": "What was done",
+      "area_treated": "Area treated",
+      "device_settings": "Device / energy settings",
+      "skin_reaction": "Skin reaction",
+      "aftercare": "Aftercare given",
+      "next_guidance": "Next-session guidance"
+    },
+    "placeholder": {
+      "note": "e.g. Full legs treated, client tolerated well",
+      "area_treated": "e.g. Underarms, lower legs",
+      "device_settings": "e.g. 18 J/cm², 10 ms, 15 mm spot",
+      "skin_reaction": "e.g. Mild perifollicular erythema, resolved in minutes",
+      "aftercare": "e.g. Aloe gel applied, SPF 50 advised",
+      "next_guidance": "e.g. Increase fluence next visit; book in 4 weeks"
+    }
+  },
   "conversation": {
     "title": "Conversation",
     "with": "Conversation with {name}",
