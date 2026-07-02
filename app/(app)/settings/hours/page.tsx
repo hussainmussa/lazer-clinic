@@ -27,7 +27,7 @@ export default async function HoursSettingsPage() {
       <PageHeader title={t("title")} description={t("description")} />
       <GenderHoursEditor windows={schedule.genderWindows} />
       <Separator />
-      <HoursEditor hours={schedule.hours} closures={schedule.closures} />
+      <HoursEditor closures={schedule.closures} />
     </div>
   );
 }

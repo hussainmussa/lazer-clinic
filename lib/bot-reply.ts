@@ -6,13 +6,12 @@ import { sendWhatsAppMessage } from "@/lib/whatsapp";
 import { spamConfig } from "@/lib/spam-guard";
 import {
   fetchSchedule,
-  effectiveHours,
   scheduleSummary,
   israelDate,
   israelLocalToUtc,
-  weekdayOf,
   hhmmToMin,
-  genderAt,
+  minToHhmm,
+  dayPlan,
   type Schedule,
   type Gender,
 } from "@/lib/clinic-hours";
@@ -343,32 +342,31 @@ async function computeDayAvailability(
       return `${timeFmt.format(s)}-${timeFmt.format(e)}`;
     })
     .sort();
-  const eff = effectiveHours(date, schedule);
-  // Free 30-min start slots within open hours, excluding any taken range.
-  const toMin = (s: string) => {
-    const [h, m] = s.split(":").map(Number);
-    return h * 60 + m;
-  };
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const plan = dayPlan(date, schedule);
+  const toMin = (s: string) => hhmmToMin(s);
   const takenRanges = taken.map((t) => t.split("-").map(toMin));
-  const weekday = weekdayOf(date);
+  // The minute ranges the customer may book: the mixed envelope, or (in
+  // segregated mode) only the windows for THEIR gender.
+  const ranges: [number, number][] = plan.mixed
+    ? [[plan.openMin, plan.closeMin]]
+    : plan.windows
+        .filter((w) => w.gender === gender)
+        .map((w) => [w.startMin, w.endMin]);
   const available: string[] = [];
-  if (eff.open) {
-    for (let m = toMin(eff.openTime); m < toMin(eff.closeTime); m += 30) {
-      const clash = takenRanges.some(([s, e]) => m >= s && m < e);
-      if (clash) continue;
-      // Gender-segregated hours: when the client's gender is known, hide slots
-      // reserved for the other gender. When unknown, show only mixed slots.
-      const designation = genderAt(schedule, weekday, m);
-      if (designation !== "any" && designation !== gender) continue;
-      available.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  if (plan.open) {
+    for (const [from, to] of ranges) {
+      for (let m = from; m < to; m += 30) {
+        const clash = takenRanges.some(([s, e]) => m >= s && m < e);
+        if (!clash) available.push(minToHhmm(m));
+      }
     }
+    available.sort();
   }
   return {
-    open: eff.open,
-    openTime: eff.openTime,
-    closeTime: eff.closeTime,
-    reason: eff.reason,
+    open: plan.open,
+    openTime: plan.open ? minToHhmm(plan.openMin) : "",
+    closeTime: plan.open ? minToHhmm(plan.closeMin) : "",
+    reason: plan.reason,
     taken,
     available,
   };
@@ -579,28 +577,6 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
         return { ok: false, error: "invalid_datetime" };
       }
 
-      // Enforce the clinic schedule: no bookings on a closed day or outside the
-      // day's open hours (the appointment must also END by closing time).
-      const eff = effectiveHours(israelDate(when), schedule);
-      if (!eff.open) {
-        return { ok: false, error: "clinic_closed", reason: eff.reason };
-      }
-      const hhmm = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Jerusalem",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      });
-      const startHHMM = hhmm.format(when);
-      const endHHMM = hhmm.format(new Date(when.getTime() + t.duration_min * 60_000));
-      if (startHHMM < eff.openTime || endHHMM > eff.closeTime) {
-        return {
-          ok: false,
-          error: "outside_hours",
-          opening_hours: `${eff.openTime}-${eff.closeTime}`,
-        };
-      }
-
       // If the model passed a gender, adopt/persist it before the window check.
       if (gender && gender !== clientGender) {
         clientGender = gender;
@@ -610,29 +586,53 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
           .eq("id", clientId);
       }
 
-      // Gender-segregated hours: the whole appointment span must stay inside the
-      // customer's own gender window (or fully mixed time). Reject a cross-over
-      // into the other gender's hours, or booking a gendered slot with unknown gender.
-      if (hasGenderWindows) {
-        const weekday = weekdayOf(israelDate(when));
-        const startMin = hhmmToMin(startHHMM);
-        const endMin = startMin + t.duration_min;
-        const conflicting = schedule.genderWindows.find(
-          (w) =>
-            w.weekday === weekday &&
-            hhmmToMin(w.start_time) < endMin &&
-            hhmmToMin(w.end_time) > startMin &&
-            w.gender !== clientGender,
-        );
-        if (conflicting) {
+      // Enforce the clinic schedule: no bookings on a closed day, outside open
+      // hours, or (in women/men mode) outside the customer's own gender window.
+      const plan = dayPlan(israelDate(when), schedule);
+      if (!plan.open) {
+        return { ok: false, error: "clinic_closed", reason: plan.reason };
+      }
+      const hhmm = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jerusalem",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      const startMin = hhmmToMin(hhmm.format(when));
+      const endMin = startMin + t.duration_min;
+      if (plan.mixed) {
+        if (startMin < plan.openMin || endMin > plan.closeMin) {
           return {
             ok: false,
-            error: clientGender ? "wrong_gender_hours" : "gender_needed",
-            reserved_for: conflicting.gender,
-            window: `${conflicting.start_time}-${conflicting.end_time}`,
-            instruction: clientGender
-              ? "That time is reserved for the other gender. Offer a time inside the customer's own gender's hours instead."
-              : "Determine the customer's gender, call set_customer_gender, then book a time within their gender's hours.",
+            error: "outside_hours",
+            opening_hours: `${minToHhmm(plan.openMin)}-${minToHhmm(plan.closeMin)}`,
+          };
+        }
+      } else {
+        // Segregated: the whole appointment must fit inside ONE window of the
+        // customer's own gender. Unknown gender → must be set first.
+        if (!clientGender) {
+          return {
+            ok: false,
+            error: "gender_needed",
+            instruction:
+              "Determine the customer's gender, call set_customer_gender, then book a time within their gender's hours.",
+          };
+        }
+        const fits = plan.windows.some(
+          (w) => w.gender === clientGender && startMin >= w.startMin && endMin <= w.endMin,
+        );
+        if (!fits) {
+          const mine = plan.windows
+            .filter((w) => w.gender === clientGender)
+            .map((w) => `${minToHhmm(w.startMin)}-${minToHhmm(w.endMin)}`)
+            .join(", ");
+          return {
+            ok: false,
+            error: "wrong_gender_hours",
+            your_hours: mine || "none that day",
+            instruction:
+              "That time isn't within the customer's own gender's hours. Offer a time inside their hours, or another day.",
           };
         }
       }
@@ -893,8 +893,10 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
       if (await slotIsTaken(supabase, when, appt.duration_min, appt.id)) {
         return { ok: false, error: "slot_taken" };
       }
-      // Keep the move inside the customer's gender window (segregated hours).
-      if (hasGenderWindows) {
+      // Keep the move inside open hours and the customer's own gender window.
+      {
+        const plan = dayPlan(israelDate(when), schedule);
+        if (!plan.open) return { ok: false, error: "clinic_closed", reason: plan.reason };
         const hhmm = new Intl.DateTimeFormat("en-GB", {
           timeZone: "Asia/Jerusalem",
           hour: "2-digit",
@@ -903,20 +905,19 @@ export async function generateReply(ctx: ReplyContext): Promise<ReplyResult> {
         });
         const startMin = hhmmToMin(hhmm.format(when));
         const endMin = startMin + appt.duration_min;
-        const weekday = weekdayOf(israelDate(when));
-        const conflicting = schedule.genderWindows.find(
-          (w) =>
-            w.weekday === weekday &&
-            hhmmToMin(w.start_time) < endMin &&
-            hhmmToMin(w.end_time) > startMin &&
-            w.gender !== clientGender,
-        );
-        if (conflicting) {
+        const fits = plan.mixed
+          ? startMin >= plan.openMin && endMin <= plan.closeMin
+          : !!clientGender &&
+            plan.windows.some(
+              (w) =>
+                w.gender === clientGender &&
+                startMin >= w.startMin &&
+                endMin <= w.endMin,
+            );
+        if (!fits) {
           return {
             ok: false,
-            error: clientGender ? "wrong_gender_hours" : "gender_needed",
-            reserved_for: conflicting.gender,
-            window: `${conflicting.start_time}-${conflicting.end_time}`,
+            error: !plan.mixed && !clientGender ? "gender_needed" : "outside_hours",
           };
         }
       }

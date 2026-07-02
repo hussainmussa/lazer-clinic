@@ -504,6 +504,11 @@
     "menOnly": "Men only",
     "badRange": "End time must be after start time.",
     "added": "Reserved hours added",
-    "removed": "Reserved hours removed"
+    "removed": "Reserved hours removed",
+    "weeklyTitle": "Weekly hours (Women / Men)",
+    "weeklyHelp": "Set when women and men are seen each day. Customers can only book their own column’s hours; a day with neither is closed.",
+    "closedDay": "Closed",
+    "save": "Save hours",
+    "saved": "Hours saved"
   }
 }

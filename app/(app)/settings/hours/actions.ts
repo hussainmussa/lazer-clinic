@@ -60,38 +60,50 @@ export async function deleteClosure(id: string): Promise<ScheduleActionResult> {
   return { ok: true };
 }
 
-export async function addGenderWindow(input: {
-  weekday: number;
-  start_time: string;
-  end_time: string;
-  gender: "male" | "female";
-}): Promise<ScheduleActionResult> {
-  if (!(await requireAdmin())) return { error: "forbidden" };
-  const { weekday, start_time, end_time, gender } = input;
-  if (weekday < 0 || weekday > 6) return { error: "bad_weekday" };
-  if (!start_time || !end_time || start_time >= end_time) {
-    return { error: "bad_time_range" };
-  }
-  if (gender !== "male" && gender !== "female") return { error: "bad_gender" };
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("clinic_gender_windows")
-    .insert({ weekday, start_time, end_time, gender });
-  if (error) return { error: error.message };
-  revalidatePath("/settings/hours");
-  return { ok: true };
-}
-
-export async function deleteGenderWindow(
-  id: string,
+/**
+ * Full-replace the weekly women/men schedule. Each weekday can have a women
+ * window and/or a men window; a disabled column means that gender isn't served
+ * that day. Wipes and re-inserts so the table always mirrors the grid exactly.
+ */
+export async function saveGenderSchedule(
+  days: {
+    weekday: number;
+    women: { open: boolean; start: string; end: string };
+    men: { open: boolean; start: string; end: string };
+  }[],
 ): Promise<ScheduleActionResult> {
   if (!(await requireAdmin())) return { error: "forbidden" };
+
+  const rows: {
+    weekday: number;
+    start_time: string;
+    end_time: string;
+    gender: "male" | "female";
+  }[] = [];
+  for (const d of days) {
+    if (d.weekday < 0 || d.weekday > 6) return { error: "bad_weekday" };
+    for (const [gender, col] of [
+      ["female", d.women],
+      ["male", d.men],
+    ] as const) {
+      if (!col.open) continue;
+      if (!col.start || !col.end || col.start >= col.end) {
+        return { error: "bad_time_range" };
+      }
+      rows.push({ weekday: d.weekday, start_time: col.start, end_time: col.end, gender });
+    }
+  }
+
   const admin = createAdminClient();
-  const { error } = await admin
+  const del = await admin
     .from("clinic_gender_windows")
     .delete()
-    .eq("id", id);
-  if (error) return { error: error.message };
+    .gte("weekday", 0);
+  if (del.error) return { error: del.error.message };
+  if (rows.length) {
+    const { error } = await admin.from("clinic_gender_windows").insert(rows);
+    if (error) return { error: error.message };
+  }
   revalidatePath("/settings/hours");
   return { ok: true };
 }

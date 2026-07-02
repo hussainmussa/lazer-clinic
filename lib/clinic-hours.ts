@@ -136,34 +136,83 @@ export function hhmmToMin(s: string): number {
   return h * 60 + m;
 }
 
-/**
- * Who may be at the clinic at a given weekday + minute-of-day: a specific gender
- * if a gender window covers it, otherwise "any" (mixed / everyone).
- */
-export function genderAt(
-  schedule: Schedule,
-  weekday: number,
-  minutes: number,
-): Gender | "any" {
-  const w = schedule.genderWindows.find(
-    (x) =>
-      x.weekday === weekday &&
-      minutes >= hhmmToMin(x.start_time) &&
-      minutes < hhmmToMin(x.end_time),
-  );
-  return w ? w.gender : "any";
+/** minutes since midnight → "HH:MM". */
+export function minToHhmm(m: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 }
 
-/** True if a client of `gender` may book a slot at this weekday+minute. */
-export function slotAllowsGender(
-  schedule: Schedule,
-  weekday: number,
-  minutes: number,
-  gender: Gender | null,
-): boolean {
-  const designation = genderAt(schedule, weekday, minutes);
-  if (designation === "any") return true;
-  return designation === gender;
+export interface DayPlan {
+  open: boolean;
+  /** Closure reason when a closure governs the date. */
+  reason: string | null;
+  /** true = everyone/mixed (legacy weekly hours or a custom-hours closure). */
+  mixed: boolean;
+  /** Per-gender bookable windows (only when the clinic runs segregated hours). */
+  windows: { gender: Gender; startMin: number; endMin: number }[];
+  /** Envelope of the day for display (earliest open … latest close). */
+  openMin: number;
+  closeMin: number;
+}
+
+/**
+ * The single source of truth for a date: whether it's open, and either the
+ * mixed open window or the per-gender windows. A clinic is in "segregated mode"
+ * as soon as ANY gender window exists — then days with no window for a gender
+ * are closed to that gender, and days with no windows at all are fully closed.
+ * With no gender windows anywhere, it falls back to the legacy weekly hours.
+ */
+export function dayPlan(date: string, schedule: Schedule): DayPlan {
+  const closure = schedule.closures.find(
+    (c) => date >= c.start_date && date <= c.end_date,
+  );
+  if (closure) {
+    if (!closure.open_time || !closure.close_time) {
+      return { open: false, reason: closure.reason, mixed: false, windows: [], openMin: 0, closeMin: 0 };
+    }
+    return {
+      open: true,
+      reason: closure.reason,
+      mixed: true,
+      windows: [],
+      openMin: hhmmToMin(closure.open_time),
+      closeMin: hhmmToMin(closure.close_time),
+    };
+  }
+
+  const wd = weekdayOf(date);
+  const segregated = schedule.genderWindows.length > 0;
+
+  if (segregated) {
+    const windows = schedule.genderWindows
+      .filter((w) => w.weekday === wd)
+      .map((w) => ({
+        gender: w.gender,
+        startMin: hhmmToMin(w.start_time),
+        endMin: hhmmToMin(w.end_time),
+      }));
+    if (windows.length === 0) {
+      return { open: false, reason: null, mixed: false, windows: [], openMin: 0, closeMin: 0 };
+    }
+    return {
+      open: true,
+      reason: null,
+      mixed: false,
+      windows,
+      openMin: Math.min(...windows.map((w) => w.startMin)),
+      closeMin: Math.max(...windows.map((w) => w.endMin)),
+    };
+  }
+
+  const h = schedule.hours.find((x) => x.weekday === wd) ?? DEFAULT_HOURS[wd];
+  return {
+    open: h.is_open,
+    reason: null,
+    mixed: true,
+    windows: [],
+    openMin: hhmmToMin(h.open_time),
+    closeMin: hhmmToMin(h.close_time),
+  };
 }
 
 /** Effective open hours for a given "YYYY-MM-DD" date. */
@@ -219,18 +268,21 @@ export function scheduleSummary(schedule: Schedule): string {
         })
         .join("; ")
     : "none";
-  const gendered = schedule.genderWindows.length
-    ? [...schedule.genderWindows]
-        .sort((a, b) =>
-          a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
-        )
-        .map(
-          (w) =>
-            `${DAY_NAMES[w.weekday]} ${w.start_time}-${w.end_time} ${
-              w.gender === "female" ? "WOMEN only" : "MEN only"
-            }`,
-        )
-        .join("; ")
-    : "none";
-  return `Weekly hours — ${weekly}. Upcoming days off / special hours — ${closures}. Gender-reserved hours — ${gendered}.`;
+  if (schedule.genderWindows.length) {
+    // Segregated mode: describe each day as WOMEN / MEN windows (this is the
+    // real schedule; the mixed weekly line above is ignored in this mode).
+    const byDay = [0, 1, 2, 3, 4, 5, 6].map((wd) => {
+      const ws = schedule.genderWindows
+        .filter((w) => w.weekday === wd)
+        .sort((a, b) => a.start_time.localeCompare(b.start_time));
+      if (!ws.length) return `${DAY_NAMES[wd]}: closed`;
+      const parts = ws.map(
+        (w) =>
+          `${w.gender === "female" ? "WOMEN" : "MEN"} ${w.start_time}-${w.end_time}`,
+      );
+      return `${DAY_NAMES[wd]}: ${parts.join(", ")}`;
+    });
+    return `Women/Men hours (customers may ONLY book their own gender's window) — ${byDay.join("; ")}. Upcoming days off / special hours — ${closures}.`;
+  }
+  return `Weekly hours — ${weekly}. Upcoming days off / special hours — ${closures}.`;
 }

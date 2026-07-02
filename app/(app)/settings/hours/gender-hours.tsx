@@ -3,15 +3,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Plus, Trash2, Venus, Mars } from "lucide-react";
+import { Venus, Mars } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import { addGenderWindow, deleteGenderWindow } from "./actions";
+import { Switch } from "@/components/ui/switch";
+import { saveGenderSchedule } from "./actions";
 import type { GenderWindow } from "@/lib/clinic-hours";
 
 /** Localised weekday name (Jan 7 2024 is a Sunday = weekday 0). */
@@ -23,42 +21,51 @@ function dayName(weekday: number, locale: string): string {
   }).format(d);
 }
 
+type Col = { open: boolean; start: string; end: string };
+type DayRow = { weekday: number; women: Col; men: Col };
+
+function buildRows(windows: GenderWindow[]): DayRow[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((weekday) => {
+    const w = windows.find((x) => x.weekday === weekday && x.gender === "female");
+    const m = windows.find((x) => x.weekday === weekday && x.gender === "male");
+    return {
+      weekday,
+      women: w
+        ? { open: true, start: w.start_time, end: w.end_time }
+        : { open: false, start: "09:00", end: "13:00" },
+      men: m
+        ? { open: true, start: m.start_time, end: m.end_time }
+        : { open: false, start: "14:00", end: "18:00" },
+    };
+  });
+}
+
 export function GenderHoursEditor({ windows }: { windows: GenderWindow[] }) {
   const t = useTranslations("genderHours");
   const locale = useLocale();
   const router = useRouter();
+  const [rows, setRows] = useState<DayRow[]>(() => buildRows(windows));
+  const [saving, startSave] = useTransition();
 
-  const [weekday, setWeekday] = useState(0);
-  const [gender, setGender] = useState<"female" | "male">("female");
-  const [start, setStart] = useState("09:00");
-  const [end, setEnd] = useState("13:00");
-  const [adding, startAdd] = useTransition();
-  const [deleting, startDelete] = useTransition();
-
-  const sorted = [...windows].sort(
-    (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time),
-  );
-
-  function onAdd() {
-    if (start >= end) return void toast.error(t("badRange"));
-    startAdd(async () => {
-      const res = await addGenderWindow({
-        weekday,
-        start_time: start,
-        end_time: end,
-        gender,
-      });
-      if (res.error) return void toast.error(res.error);
-      toast.success(t("added"));
-      router.refresh();
-    });
+  function patch(weekday: number, gender: "women" | "men", p: Partial<Col>) {
+    setRows((rs) =>
+      rs.map((r) =>
+        r.weekday === weekday ? { ...r, [gender]: { ...r[gender], ...p } } : r,
+      ),
+    );
   }
 
-  function onDelete(id: string) {
-    startDelete(async () => {
-      const res = await deleteGenderWindow(id);
+  function onSave() {
+    // Client-side sanity: an enabled column needs end after start.
+    for (const r of rows) {
+      for (const col of [r.women, r.men]) {
+        if (col.open && col.start >= col.end) return void toast.error(t("badRange"));
+      }
+    }
+    startSave(async () => {
+      const res = await saveGenderSchedule(rows);
       if (res.error) return void toast.error(res.error);
-      toast.success(t("removed"));
+      toast.success(t("saved"));
       router.refresh();
     });
   }
@@ -66,109 +73,101 @@ export function GenderHoursEditor({ windows }: { windows: GenderWindow[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("title")}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t("description")}</p>
+        <CardTitle className="text-base">{t("weeklyTitle")}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t("weeklyHelp")}</p>
       </CardHeader>
-      <CardContent className="space-y-5">
-        {/* Existing windows */}
-        {sorted.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("none")}</p>
-        ) : (
-          <ul className="space-y-2">
-            {sorted.map((w) => {
-              const women = w.gender === "female";
-              return (
-                <li
-                  key={w.id}
-                  className="flex items-center justify-between rounded-lg border bg-card px-3 py-2"
-                >
-                  <div className="flex items-center gap-3">
-                    <Badge
-                      className={cn(
-                        "gap-1",
-                        women
-                          ? "bg-pink-100 text-pink-800 hover:bg-pink-100 dark:bg-pink-500/20 dark:text-pink-300"
-                          : "bg-sky-100 text-sky-800 hover:bg-sky-100 dark:bg-sky-500/20 dark:text-sky-300",
-                      )}
-                    >
-                      {women ? (
-                        <Venus className="h-3.5 w-3.5" />
-                      ) : (
-                        <Mars className="h-3.5 w-3.5" />
-                      )}
-                      {women ? t("womenOnly") : t("menOnly")}
-                    </Badge>
-                    <span className="text-sm font-medium">
-                      {dayName(w.weekday, locale)}
-                    </span>
-                    <span className="text-sm tabular-nums text-muted-foreground">
-                      {w.start_time}–{w.end_time}
-                    </span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={deleting}
-                    onClick={() => onDelete(w.id)}
-                    aria-label={t("removed")}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {/* Add form */}
-        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-5">
-          <div className="space-y-1">
-            <Label>{t("day")}</Label>
-            <select
-              className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-              value={weekday}
-              onChange={(e) => setWeekday(Number(e.target.value))}
-            >
-              {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-                <option key={d} value={d}>
-                  {dayName(d, locale)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <Label>{t("forGender")}</Label>
-            <select
-              className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-              value={gender}
-              onChange={(e) => setGender(e.target.value as "female" | "male")}
-            >
-              <option value="female">{t("women")}</option>
-              <option value="male">{t("men")}</option>
-            </select>
-          </div>
-          <div className="space-y-1">
-            <Label>{t("start")}</Label>
-            <Input
-              type="time"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label>{t("end")}</Label>
-            <Input
-              type="time"
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-            />
-          </div>
-          <Button onClick={onAdd} disabled={adding}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t("add")}
-          </Button>
+      <CardContent className="space-y-4">
+        {/* Column headers */}
+        <div className="hidden grid-cols-[7rem_1fr_1fr] gap-3 sm:grid">
+          <span />
+          <span className="flex items-center gap-1.5 text-sm font-medium text-pink-600 dark:text-pink-400">
+            <Venus className="h-4 w-4" /> {t("women")}
+          </span>
+          <span className="flex items-center gap-1.5 text-sm font-medium text-sky-600 dark:text-sky-400">
+            <Mars className="h-4 w-4" /> {t("men")}
+          </span>
         </div>
+
+        {rows.map((r) => (
+          <div
+            key={r.weekday}
+            className="grid grid-cols-1 items-start gap-3 border-b pb-3 last:border-0 last:pb-0 sm:grid-cols-[7rem_1fr_1fr] sm:items-center"
+          >
+            <span className="text-sm font-medium">{dayName(r.weekday, locale)}</span>
+            <GenderCell
+              icon="women"
+              col={r.women}
+              onToggle={(v) => patch(r.weekday, "women", { open: v })}
+              onStart={(v) => patch(r.weekday, "women", { start: v })}
+              onEnd={(v) => patch(r.weekday, "women", { end: v })}
+              closedLabel={t("closedDay")}
+            />
+            <GenderCell
+              icon="men"
+              col={r.men}
+              onToggle={(v) => patch(r.weekday, "men", { open: v })}
+              onStart={(v) => patch(r.weekday, "men", { start: v })}
+              onEnd={(v) => patch(r.weekday, "men", { end: v })}
+              closedLabel={t("closedDay")}
+            />
+          </div>
+        ))}
+
+        <Button onClick={onSave} disabled={saving}>
+          {t("save")}
+        </Button>
       </CardContent>
     </Card>
+  );
+}
+
+function GenderCell({
+  icon,
+  col,
+  onToggle,
+  onStart,
+  onEnd,
+  closedLabel,
+}: {
+  icon: "women" | "men";
+  col: Col;
+  onToggle: (v: boolean) => void;
+  onStart: (v: string) => void;
+  onEnd: (v: string) => void;
+  closedLabel: string;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      {/* Small gender marker on mobile (headers are hidden there) */}
+      <span className="sm:hidden">
+        {icon === "women" ? (
+          <Venus className="h-4 w-4 text-pink-600 dark:text-pink-400" />
+        ) : (
+          <Mars className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+        )}
+      </span>
+      <Switch checked={col.open} onCheckedChange={onToggle} />
+      {col.open ? (
+        <div className="flex items-center gap-1.5" dir="ltr">
+          <Input
+            type="time"
+            value={col.start}
+            onChange={(e) => onStart(e.target.value)}
+            className="w-[6.5rem]"
+            dir="ltr"
+          />
+          <span className="text-muted-foreground">–</span>
+          <Input
+            type="time"
+            value={col.end}
+            onChange={(e) => onEnd(e.target.value)}
+            className="w-[6.5rem]"
+            dir="ltr"
+          />
+        </div>
+      ) : (
+        <span className="text-xs text-muted-foreground">{closedLabel}</span>
+      )}
+    </div>
   );
 }
