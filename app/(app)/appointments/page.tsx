@@ -15,6 +15,8 @@ export type AppointmentRow = Pick<
   | "notes"
   | "client_id"
   | "treatment_id"
+  | "cancelled_by"
+  | "cancelled_at"
 > & {
   clients: Pick<Client, "name" | "phone"> | null;
   treatment: Pick<Treatment, "name_en" | "name_he" | "name_ar"> | null;
@@ -27,7 +29,7 @@ export default async function AppointmentsPage() {
   const { data } = await supabase
     .from("appointments")
     .select(
-      "id, status, scheduled_at, duration_min, notes, client_id, treatment_id, clients(name, phone), treatment:treatments(name_en, name_he, name_ar)",
+      "id, status, scheduled_at, duration_min, notes, client_id, treatment_id, cancelled_by, cancelled_at, clients(name, phone), treatment:treatments(name_en, name_he, name_ar)",
     )
     .order("scheduled_at", { ascending: true })
     .returns<AppointmentRow[]>();

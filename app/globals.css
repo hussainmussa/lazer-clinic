@@ -41,6 +41,8 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -57,8 +59,11 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.52 0.21 293);
+  --primary: oklch(0.52 0.23 293);
   --primary-foreground: oklch(0.985 0 0);
+  /* Brand gradient endpoints (violet → fuchsia) for accents/CTAs/headings. */
+  --brand: oklch(0.55 0.24 293);
+  --brand-2: oklch(0.62 0.27 348);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -74,7 +79,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.52 0.21 293);
@@ -92,8 +97,10 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.62 0.19 293);
+  --primary: oklch(0.66 0.21 293);
   --primary-foreground: oklch(0.985 0 0);
+  --brand: oklch(0.66 0.21 293);
+  --brand-2: oklch(0.7 0.24 348);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -125,9 +132,41 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Soft brand glow in the corners — subtle depth behind every page. */
+    background-image:
+      radial-gradient(
+        48rem 48rem at 100% -10%,
+        color-mix(in oklch, var(--brand-2) 12%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        44rem 44rem at -8% -6%,
+        color-mix(in oklch, var(--brand) 10%, transparent),
+        transparent 58%
+      );
+    background-attachment: fixed;
+    background-repeat: no-repeat;
   }
   html {
     @apply font-sans;
+  }
+}
+
+@layer utilities {
+  /* Brand gradient (violet → fuchsia) for tiles, CTAs and active states. */
+  .bg-brand-gradient {
+    background-image: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+  }
+  /* Gradient text — pair with a fallback text color for unsupported browsers. */
+  .text-brand-gradient {
+    background-image: linear-gradient(115deg, var(--brand) 10%, var(--brand-2) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Coloured glow for elevated brand elements (active nav, primary cards). */
+  .shadow-brand-glow {
+    box-shadow: 0 10px 30px -10px color-mix(in oklch, var(--brand) 55%, transparent);
   }
 }
 
@@ -180,4 +219,209 @@
 }
 [dir="rtl"] .rbc-day-slot .rbc-events-container {
   margin-inline-end: 0;
+}
+
+/* --- Calendar polish: lift it from the stock look to the app's aesthetic --- */
+.rbc-calendar {
+  font-size: 0.8rem;
+}
+/* Round + clip the outer grids so the borders sit cleanly inside the card. */
+.rbc-month-view,
+.rbc-time-view {
+  border-radius: 0.65rem;
+  overflow: hidden;
+}
+/* Toolbar: tidy spacing, a stronger month/range label, segmented buttons. */
+.rbc-toolbar {
+  margin-bottom: 0.85rem;
+  gap: 0.4rem;
+  row-gap: 0.5rem;
+}
+.rbc-toolbar .rbc-toolbar-label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.rbc-btn-group {
+  gap: 2px;
+}
+.rbc-toolbar button {
+  cursor: pointer;
+  padding: 0.3rem 0.75rem;
+  font-weight: 500;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+/* Day-of-week headers: small, quiet, uppercase. */
+.rbc-header {
+  padding: 0.55rem 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.rbc-date-cell {
+  padding: 0.3rem 0.45rem;
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+}
+.rbc-button-link {
+  color: inherit;
+  font-weight: 500;
+}
+/* Today: a soft brand tint, with the date number accented. */
+.rbc-today {
+  background: color-mix(in oklch, var(--primary) 7%, transparent);
+}
+.rbc-now .rbc-button-link {
+  color: var(--primary);
+  font-weight: 700;
+}
+/* Time gutter + the "now" indicator line. */
+.rbc-label {
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+}
+.rbc-current-time-indicator {
+  height: 2px;
+  background: var(--primary);
+}
+/* Events: roomier, rounded, gently raised. */
+.rbc-event {
+  border-radius: 0.4rem;
+  padding: 2px 6px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.rbc-event:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+/* Subtle hover affordance on month-grid days. */
+.rbc-month-view .rbc-day-bg:hover {
+  background: color-mix(in oklch, var(--muted) 45%, transparent);
+}
+.rbc-show-more {
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+/* Comfier rows = bigger tap targets and more room for event text. */
+.rbc-timeslot-group {
+  min-height: 64px;
+}
+.rbc-day-slot .rbc-event {
+  border: none;
+  min-height: 24px;
+  padding: 3px 7px;
+}
+.rbc-day-slot .rbc-event:hover {
+  filter: brightness(0.96);
+}
+/* Soften the faint half-hour divider. */
+.rbc-day-slot .rbc-time-slot {
+  border-top: 1px dotted color-mix(in oklch, var(--border) 55%, transparent);
+}
+.rbc-day-slot .rbc-timeslot-group {
+  border-bottom-color: var(--border);
+}
+/* Today's day-of-week header gets the brand treatment. */
+.rbc-header.rbc-today {
+  color: var(--primary);
+  background: color-mix(in oklch, var(--primary) 9%, transparent);
+}
+/* Toolbar: date label centered on its own row, controls beneath it. */
+.rbc-toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.rbc-toolbar .rbc-toolbar-label {
+  order: -1;
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 1rem;
+  margin-bottom: 0.15rem;
+}
+
+/* --- Readability pass: the client name is the hero of every event --- */
+/* react-big-calendar prints a "14:00 – 14:30" label that crowds out the name
+   in short slots. The slot position already encodes the time and the dialog
+   shows it exactly, so drop the label and give the name the whole block. */
+.rbc-day-slot .rbc-event-label {
+  display: none;
+}
+/* The library lays events out with `flex-flow: column wrap`, which splinters
+   short-event text into cramped narrow columns (the name becomes unreadable).
+   Force a single top-to-bottom column so the name + treatment stack cleanly. */
+.rbc-day-slot .rbc-event {
+  flex-flow: column nowrap !important;
+  padding: 5px 9px;
+}
+/* Short slots (15–20 min) are tiny — trim vertical padding so the single name
+   line isn't clipped. */
+.rbc-day-slot .rbc-event.rbc-event--compact {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  justify-content: center;
+}
+.rbc-day-slot .rbc-event-content {
+  line-height: 1.3;
+  height: auto;
+  overflow: hidden;
+}
+/* Taller rows so even a 30-minute booking is a comfortable, readable block.
+   !important because react-big-calendar's own stylesheet loads after this one
+   and would otherwise win with its short default height. The grid scrolls. */
+.rbc-timeslot-group {
+  min-height: 84px !important;
+}
+
+/* Toolbar nav + view switchers as proper segmented controls (not loose buttons). */
+.rbc-toolbar .rbc-btn-group {
+  display: inline-flex;
+  gap: 0;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.rbc-toolbar .rbc-btn-group button {
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.36rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+.rbc-toolbar .rbc-btn-group button:hover {
+  background: color-mix(in oklch, var(--muted) 60%, transparent);
+  color: var(--foreground);
+}
+.rbc-toolbar .rbc-btn-group button.rbc-active,
+.rbc-toolbar .rbc-btn-group button.rbc-active:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.rbc-toolbar .rbc-btn-group button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* Deep-link flash: a message scrolled to from /notifications gets a full-width
+   band behind it — a lighter wash of the bot bubble's violet — that fades out. */
+@keyframes highlight-flash {
+  0%,
+  55% {
+    background-color: rgb(196 181 253 / 0.35);
+  }
+  100% {
+    background-color: rgb(196 181 253 / 0);
+  }
+}
+.animate-highlight {
+  animation: highlight-flash 1.6s ease-out;
 }

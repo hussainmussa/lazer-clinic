@@ -112,3 +112,35 @@ export async function setStaffActive(
   revalidatePath("/staff");
   return { id };
 }
+
+/**
+ * Permanently deletes a staff member: nulls out their references (so no FK
+ * blocks it and history isn't broken), removes the staff row, then deletes the
+ * Supabase Auth user so the login is gone and the email can be reused.
+ * Admin-only; you can't delete yourself.
+ */
+export async function deleteStaff(id: string): Promise<ActionResult> {
+  const admin = await getAdmin();
+  if (!admin) return { error: "forbidden" };
+  if (id === admin.id) return { error: "self_delete" };
+
+  const sb = createAdminClient();
+  // Detach references (no DB cascade) so the row can be removed and past
+  // messages/handoffs are preserved, just unassigned.
+  await sb.from("messages").update({ staff_id: null }).eq("staff_id", id);
+  await sb
+    .from("conversations")
+    .update({ handoff_taken_by: null })
+    .eq("handoff_taken_by", id);
+  await sb.from("handoffs").update({ assigned_to: null }).eq("assigned_to", id);
+  await sb.from("clients").update({ assigned_to: null }).eq("assigned_to", id);
+  await sb.from("follow_ups").update({ assigned_to: null }).eq("assigned_to", id);
+
+  const { error } = await sb.from("staff").delete().eq("id", id);
+  if (error) return { error: error.message };
+  // staff.id === the Supabase Auth user id (set at invite time).
+  await sb.auth.admin.deleteUser(id);
+
+  revalidatePath("/staff");
+  return { id };
+}

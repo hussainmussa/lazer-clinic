@@ -10,15 +10,21 @@ export function intlLocale(locale: Locale): string {
   return INTL_LOCALE[locale] ?? "en-US";
 }
 
+// The clinic operates in Israel — always render dates/times in Israel time so
+// every surface agrees regardless of where it's rendered (the server is UTC).
+const CLINIC_TZ = "Asia/Jerusalem";
+
 export function formatDate(value: string | Date, locale: Locale): string {
   return new Intl.DateTimeFormat(intlLocale(locale), {
     dateStyle: "medium",
+    timeZone: CLINIC_TZ,
   }).format(new Date(value));
 }
 
 export function formatTime(value: string | Date, locale: Locale): string {
   return new Intl.DateTimeFormat(intlLocale(locale), {
     timeStyle: "short",
+    timeZone: CLINIC_TZ,
   }).format(new Date(value));
 }
 
@@ -26,6 +32,7 @@ export function formatDateTime(value: string | Date, locale: Locale): string {
   return new Intl.DateTimeFormat(intlLocale(locale), {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: CLINIC_TZ,
   }).format(new Date(value));
 }
 

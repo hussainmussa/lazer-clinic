@@ -32,16 +32,22 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen">
-      {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-e bg-card md:flex">
+      {/* Desktop sidebar — sticky & full-height so the menu stays in view no
+          matter how far the page (e.g. a long chat) scrolls. */}
+      <aside className="hidden w-64 shrink-0 flex-col border-e bg-card/80 backdrop-blur md:flex md:sticky md:top-0 md:h-screen md:self-start">
         <div className="flex h-16 items-center gap-2.5 border-b px-5">
-          <Logo />
-          <span className="font-heading text-sm font-semibold leading-tight">
+          <Logo className="size-9 text-sm" />
+          <span className="font-heading text-sm font-bold leading-tight tracking-tight">
             {t("common.appName")}
           </span>
         </div>
-        <div className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
           <Nav role={staff.role} />
+        </div>
+        <div className="border-t px-5 py-3">
+          <p className="text-[0.7rem] font-medium text-muted-foreground/70">
+            {t("common.appName")}
+          </p>
         </div>
       </aside>
 

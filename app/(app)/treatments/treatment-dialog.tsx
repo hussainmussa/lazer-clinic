@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { createTreatment, updateTreatment } from "./actions";
-import type { Treatment } from "@/types/database";
+import { treatmentField } from "@/lib/treatments";
+import type { Locale, Treatment } from "@/types/database";
 
 export function TreatmentDialog({
   open,
@@ -31,6 +32,7 @@ export function TreatmentDialog({
 }) {
   const t = useTranslations("treatments");
   const tc = useTranslations("common");
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -45,20 +47,22 @@ export function TreatmentDialog({
   const [prep, setPrep] = useState("");
   const [active, setActive] = useState(true);
 
-  // Re-seed the form each time it opens (create vs. a specific treatment).
+  // Re-seed each time it opens. The info fields are shown in the admin's current
+  // UI language (falling back to English). They edit in whatever language suits
+  // them; the server auto-translates into the other two languages on save.
   useEffect(() => {
     if (!open) return;
     setNameEn(treatment?.name_en ?? "");
     setNameHe(treatment?.name_he ?? "");
     setNameAr(treatment?.name_ar ?? "");
-    setDescription(treatment?.description ?? "");
+    setDescription(treatment ? treatmentField(treatment, "description", locale) : "");
     setDuration(treatment ? String(treatment.duration_min) : "");
     setPriceRange(treatment?.price_range ?? "");
-    setIdealFor(treatment?.ideal_for ?? "");
-    setContra(treatment?.contraindications ?? "");
-    setPrep(treatment?.prep_instructions ?? "");
+    setIdealFor(treatment ? treatmentField(treatment, "ideal_for", locale) : "");
+    setContra(treatment ? treatmentField(treatment, "contraindications", locale) : "");
+    setPrep(treatment ? treatmentField(treatment, "prep_instructions", locale) : "");
     setActive(treatment?.active ?? true);
-  }, [open, treatment]);
+  }, [open, treatment, locale]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -93,6 +97,9 @@ export function TreatmentDialog({
       router.refresh();
     });
   }
+
+  // Info textareas follow the admin's UI language direction.
+  const infoDir = locale === "en" ? "ltr" : "rtl";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -136,17 +143,21 @@ export function TreatmentDialog({
             </Field>
           </div>
 
+          <p className="rounded-lg bg-accent/60 px-3 py-2 text-xs text-muted-foreground">
+            {t("autoTranslateHint")}
+          </p>
+
           <Field label={t("description")}>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+            <Textarea dir={infoDir} value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
           </Field>
           <Field label={t("idealFor")}>
-            <Textarea value={idealFor} onChange={(e) => setIdealFor(e.target.value)} rows={2} />
+            <Textarea dir={infoDir} value={idealFor} onChange={(e) => setIdealFor(e.target.value)} rows={2} />
           </Field>
           <Field label={t("contraindications")}>
-            <Textarea value={contra} onChange={(e) => setContra(e.target.value)} rows={2} />
+            <Textarea dir={infoDir} value={contra} onChange={(e) => setContra(e.target.value)} rows={2} />
           </Field>
           <Field label={t("prepInstructions")} optional optionalLabel={tc("optional")}>
-            <Textarea value={prep} onChange={(e) => setPrep(e.target.value)} rows={2} />
+            <Textarea dir={infoDir} value={prep} onChange={(e) => setPrep(e.target.value)} rows={2} />
           </Field>
 
           <div className="flex items-center justify-between rounded-lg border p-3">

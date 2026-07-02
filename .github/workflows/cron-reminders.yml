@@ -1,0 +1,43 @@
+name: Reminders & check-ups cron
+
+# Vercel Hobby only runs vercel.json crons ONCE PER DAY, which is useless for the
+# 15-minute reminder cadence. This GitHub Action pings the cron endpoints on a
+# real schedule instead — free, and independent of the Vercel plan.
+#
+# Setup (one-time):
+#   1. GitHub → repo → Settings → Secrets and variables → Actions → New secret
+#        CRON_SECRET   = (same value as the CRON_SECRET env var in Vercel)
+#        APP_BASE_URL  = https://app.silkytouchbyhaia.com   (or the prod domain)
+#   2. That's it — the schedule below runs automatically once the file is on the
+#      default branch. Use "Run workflow" on the Actions tab to test on demand.
+#
+# Note: GitHub's scheduled runs can lag a few minutes under load and may pause on
+# repos with no activity for 60 days — fine for reminders, which are idempotent
+# (DB columns dedupe) and caught up on the next run.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # reminders: every 15 minutes
+    - cron: "0 6 * * *" # check-ups: once daily, 06:00 UTC (~09:00 Israel)
+  workflow_dispatch: {} # manual "Run workflow" button
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger reminders
+        run: |
+          code=$(curl -s -o /tmp/out -w "%{http_code}" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.APP_BASE_URL }}/api/cron/reminders")
+          echo "reminders → HTTP $code"; cat /tmp/out; echo
+          test "$code" = "200"
+
+      - name: Trigger check-ups (daily schedule + manual only)
+        if: github.event.schedule == '0 6 * * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          code=$(curl -s -o /tmp/out -w "%{http_code}" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.APP_BASE_URL }}/api/cron/checkups")
+          echo "checkups → HTTP $code"; cat /tmp/out; echo
+          test "$code" = "200"

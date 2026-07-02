@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+    @bottom-center {
+      content: "Silky Touch — נא למלא ולשלוח בחזרה  ·  עמוד " counter(page) " מתוך " counter(pages);
+      font-size: 8pt; color: #a0a0a0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Arial Hebrew", "Heebo", "Open Sans Hebrew", "Helvetica Neue", Arial, sans-serif;
+    color: #1f2430; font-size: 11pt; line-height: 1.5;
+    direction: rtl; text-align: right;
+  }
+  .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+  .header { border-bottom: 3px solid #b8865b; padding-bottom: 12px; margin-bottom: 16px; }
+  .header h1 { margin: 0 0 3px; font-size: 18pt; color: #2a2f3a; }
+  .header .sub { color: #b8865b; font-size: 10.5pt; font-weight: 600; }
+  .intro { background: #faf6f1; border: 1px solid #ecd9c6; border-radius: 8px; padding: 11px 15px; margin-bottom: 18px; font-size: 10pt; }
+  h2 { font-size: 12pt; color: #2a2f3a; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #e6e6e6; }
+  h2 .n { display:inline-block; width: 20px; height: 20px; background:#b8865b; color:#fff; border-radius:50%; text-align:center; font-size:10pt; line-height:20px; margin-left:8px; }
+  .field { margin: 11px 0; }
+  .field .label { font-weight: 700; font-size: 10pt; margin-bottom: 3px; }
+  .field .hint { color:#7a818d; font-size: 9pt; }
+  .blank { border-bottom: 1.4px solid #c9ccd2; height: 19px; margin-top: 5px; }
+  .blank.short { width: 55%; }
+  .checkrow { margin: 9px 0; padding-right: 28px; position: relative; font-size: 10pt; }
+  .checkrow .box { position:absolute; right:0; top:1px; width:15px; height:15px; border:1.6px solid #b8865b; border-radius:3px; }
+  .pick { margin-top:5px; font-size:10pt; }
+  .pick .opt { display:inline-block; margin-left:18px; }
+  .pick .sq { display:inline-block; width:12px; height:12px; border:1.4px solid #8a8f99; border-radius:2px; vertical-align:middle; margin-left:5px; }
+  .prefilled { background:#f1f6f2; border:1px solid #cfe3d4; border-radius:5px; padding:2px 8px; font-weight:700; display:inline-block; }
+  .note { background:#fff7ed; border-right:4px solid #e0894a; padding:9px 13px; margin:14px 0 4px; border-radius:6px 0 0 6px; font-size:9.8pt; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>הגדרת ווטסאפ — טופס פרטים</h1>
+    <div class="sub ltr">Silky Touch by Haia Dabbah</div>
+  </div>
+
+  <div class="intro">
+    שלום חיא — כדי להעביר את בוט הווטסאפ של הקליניקה למספר עסקי, חברת <span class="ltr">Meta</span>
+    צריכה לאמת את העסק. אנא מלא/י את השדות שלהלן <strong>בדיוק כפי שהם מופיעים בתעודת עוסק מורשה
+    שלך</strong>, צרף/י תמונה ברורה של התעודה, ושלח/י הכול בחזרה. אותו כתיב ואותה כתובת כמו בתעודה —
+    זה הדבר הכי חשוב.
+  </div>
+
+  <h2><span class="n">1</span>פרטי העסק (להעתיק מתעודת עוסק מורשה)</h2>
+
+  <div class="field">
+    <div class="label">שם העסק הרשמי</div>
+    <div class="hint">בדיוק כפי שמודפס — בדרך כלל השם המלא של הבעלים (לא שם המותג <span class="ltr">"Silky Touch"</span>).</div>
+    <div class="blank"></div>
+  </div>
+  <div class="field">
+    <div class="label">מספר עוסק מורשה</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">כתובת רשומה — רחוב ומספר</div>
+    <div class="blank"></div>
+  </div>
+  <div class="field">
+    <div class="label">עיר ומיקוד</div>
+    <div class="blank short"></div>
+  </div>
+
+  <h2><span class="n">2</span>פרטי קשר (חברת <span class="ltr">Meta</span> תשלח לכאן קוד אימות)</h2>
+  <div class="field">
+    <div class="label">מספר טלפון עסקי</div>
+    <div class="hint">יכול להיות הטלפון הרגיל שלך — הקוד יישלח ב-<span class="ltr">SMS</span> או בשיחה. לא חייב להיות מספר הבוט.</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">אימייל עסקי</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">כיצד לשלוח את קוד האימות?</div>
+    <div class="pick">
+      <span class="opt"><span class="sq"></span><span class="ltr">SMS</span></span>
+      <span class="opt"><span class="sq"></span>שיחת טלפון</span>
+      <span class="opt"><span class="sq"></span>אימייל</span>
+    </div>
+  </div>
+
+  <h2><span class="n">3</span>מסמך לצירוף</h2>
+  <div class="checkrow"><span class="box"></span>
+    תמונה ברורה / סריקה / <span class="ltr">PDF</span> של תעודת עוסק מורשה
+    <div class="hint">להניח את התעודה ישרה, כל ארבע הפינות גלויות, ללא סנוור.</div>
+  </div>
+  <div class="checkrow"><span class="box"></span>
+    (רק אם יתבקש בהמשך) חשבון שירות או דף בנק המציגים את אותו שם וכתובת.
+  </div>
+
+  <h2><span class="n">4</span>כיצד הלקוחות יראו אותך (אופציונלי — יש לנו ברירות מחדל)</h2>
+  <div class="field">
+    <div class="label">שם תצוגה &nbsp; <span class="prefilled ltr">Silky Touch</span></div>
+    <div class="hint">זהו השם שהלקוחות רואים. אפשר להשאיר כפי שהוא, או לכתוב שינוי כאן:</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">תיאור הקליניקה בשורה אחת</div>
+    <div class="hint">לדוגמה: "טיפולי לייזר ואסתטיקה ב[עיר]". אופציונלי.</div>
+    <div class="blank"></div>
+  </div>
+  <div class="field">
+    <div class="label">אתר אינטרנט או עמוד אינסטגרם / פייסבוק (אופציונלי)</div>
+    <div class="blank short"></div>
+  </div>
+
+  <div class="note">
+    <strong>זהו, סיימנו.</strong> ברגע שתשלח/י את הטופס בחזרה יחד עם תמונת התעודה, נגיש את הבקשה
+    לחברת <span class="ltr">Meta</span> ובוט הווטסאפ יעלה לאוויר על מספר הקליניקה — לא נדרש ממך שום
+    דבר נוסף.
+  </div>
+</body>
+</html>

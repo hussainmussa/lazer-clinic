@@ -45,6 +45,9 @@ export function EditProfileDialog({ client }: { client: Client }) {
   const [language, setLanguage] = useState<Locale | "none">(
     client.preferred_language ?? "none",
   );
+  const [gender, setGender] = useState<"male" | "female" | "none">(
+    client.gender ?? "none",
+  );
   const [pending, startTransition] = useTransition();
 
   const statusItems: Record<string, string> = {
@@ -66,6 +69,7 @@ export function EditProfileDialog({ client }: { client: Client }) {
     setFitzpatrick(client.fitzpatrick_type ?? "");
     setStatus(client.status);
     setLanguage(client.preferred_language ?? "none");
+    setGender(client.gender ?? "none");
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -79,6 +83,7 @@ export function EditProfileDialog({ client }: { client: Client }) {
         status,
         preferred_language: language === "none" ? null : language,
         fitzpatrick_type: fitzpatrick.trim() || null,
+        gender: gender === "none" ? null : gender,
       });
 
       if (result.error) {
@@ -193,6 +198,30 @@ export function EditProfileDialog({ client }: { client: Client }) {
                       {tl(l)}
                     </SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-2">
+              <Label>{t("gender")}</Label>
+              <Select
+                value={gender}
+                onValueChange={(value) => {
+                  if (value) setGender(value as "male" | "female" | "none");
+                }}
+                items={{
+                  none: tc("none"),
+                  female: t("genderFemale"),
+                  male: t("genderMale"),
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{tc("none")}</SelectItem>
+                  <SelectItem value="female">{t("genderFemale")}</SelectItem>
+                  <SelectItem value="male">{t("genderMale")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

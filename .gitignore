@@ -44,3 +44,10 @@ next-env.d.ts
 
 # claude code (keep launch.json; ignore machine-local settings)
 .claude/settings.local.json
+
+# JetBrains IDE
+.idea/
+
+# Generated deliverables (sales deck PDFs + their AI-generated images)
+/Silky-Touch-Capabilities*.pdf
+/assets/deck/

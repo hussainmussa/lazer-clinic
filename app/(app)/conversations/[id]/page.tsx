@@ -27,7 +27,7 @@ type ConversationDetail = Pick<
 
 type MessageRow = Pick<
   Message,
-  "id" | "role" | "content" | "staff_id" | "created_at"
+  "id" | "role" | "content" | "media_url" | "staff_id" | "created_at"
 >;
 
 const bubbleStyle: Record<Message["role"], string> = {
@@ -38,10 +38,13 @@ const bubbleStyle: Record<Message["role"], string> = {
 
 export default async function ConversationPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ highlight?: string }>;
 }) {
   const { id } = await params;
+  const { highlight } = await searchParams;
   const supabase = await createClient();
   const t = await getTranslations("conversation");
   const tc = await getTranslations("common");
@@ -60,7 +63,7 @@ export default async function ConversationPage({
 
   const { data: messageData } = await supabase
     .from("messages")
-    .select("id, role, content, staff_id, created_at")
+    .select("id, role, content, media_url, staff_id, created_at")
     .eq("conversation_id", id)
     .order("created_at", { ascending: true })
     .returns<MessageRow[]>();
@@ -100,7 +103,7 @@ export default async function ConversationPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur supports-backdrop-filter:bg-background/80 sm:-mx-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="ghost"
@@ -148,11 +151,14 @@ export default async function ConversationPage({
         ) : (
           messages.map((m) => {
             const clinicSide = m.role !== "client";
+            // Hide the "[photo]" placeholder text when we have the actual image.
+            const caption = m.media_url && m.content === "[photo]" ? "" : m.content;
             return (
               <div
                 key={m.id}
+                id={`msg-${m.id}`}
                 className={cn(
-                  "flex flex-col gap-1",
+                  "flex scroll-mt-24 flex-col gap-1 rounded-lg",
                   clinicSide ? "items-end" : "items-start",
                 )}
               >
@@ -169,7 +175,21 @@ export default async function ConversationPage({
                     bubbleStyle[m.role],
                   )}
                 >
-                  {m.content}
+                  {m.media_url ? (
+                    <a href={m.media_url} target="_blank" rel="noopener noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={m.media_url}
+                        alt=""
+                        className="max-h-64 rounded-lg"
+                      />
+                    </a>
+                  ) : null}
+                  {caption ? (
+                    <span className={m.media_url ? "mt-1 block" : undefined}>
+                      {caption}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             );
@@ -182,6 +202,7 @@ export default async function ConversationPage({
       <ConversationLive
         conversationId={id}
         lastMessageId={messages.at(-1)?.id ?? null}
+        highlightId={highlight ?? null}
       />
     </div>
   );

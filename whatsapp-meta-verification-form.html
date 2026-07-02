@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+    @bottom-center {
+      content: "Silky Touch — please complete and send back  ·  page " counter(page) " of " counter(pages);
+      font-size: 8pt; color: #a0a0a0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: #1f2430; font-size: 10.5pt; line-height: 1.45; }
+  .header { border-bottom: 3px solid #b8865b; padding-bottom: 12px; margin-bottom: 16px; }
+  .header h1 { margin: 0 0 3px; font-size: 18pt; color: #2a2f3a; }
+  .header .sub { color: #b8865b; font-size: 10.5pt; font-weight: 600; }
+  .intro { background: #faf6f1; border: 1px solid #ecd9c6; border-radius: 8px; padding: 11px 15px; margin-bottom: 18px; font-size: 9.6pt; }
+  .heb { font-weight: 700; direction: rtl; unicode-bidi: isolate; }
+  h2 { font-size: 11.5pt; color: #2a2f3a; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 1px solid #e6e6e6; }
+  h2 .n { display:inline-block; width: 20px; height: 20px; background:#b8865b; color:#fff; border-radius:50%; text-align:center; font-size:10pt; line-height:20px; margin-right:8px; }
+  .field { margin: 11px 0; }
+  .field .label { font-weight: 600; font-size: 9.8pt; margin-bottom: 3px; }
+  .field .hint { color:#7a818d; font-size: 8.6pt; font-style: italic; }
+  .blank { border-bottom: 1.4px solid #c9ccd2; height: 19px; margin-top: 5px; }
+  .blank.short { width: 55%; }
+  .checkrow { margin: 9px 0; padding-left: 28px; position: relative; font-size: 9.8pt; }
+  .checkrow .box { position:absolute; left:0; top:0; width:15px; height:15px; border:1.6px solid #b8865b; border-radius:3px; }
+  .pick { margin-top:5px; font-size:9.6pt; }
+  .pick .opt { display:inline-block; margin-right:18px; }
+  .pick .sq { display:inline-block; width:12px; height:12px; border:1.4px solid #8a8f99; border-radius:2px; vertical-align:middle; margin-right:5px; }
+  .prefilled { background:#f1f6f2; border:1px solid #cfe3d4; border-radius:5px; padding:2px 8px; font-weight:600; display:inline-block; }
+  .note { background:#fff7ed; border-left:4px solid #e0894a; padding:9px 13px; margin:14px 0 4px; border-radius:0 6px 6px 0; font-size:9.4pt; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>WhatsApp Setup — Details Form</h1>
+    <div class="sub">Silky Touch by Haia Dabbah</div>
+  </div>
+
+  <div class="intro">
+    Hi Haia — to switch the clinic's WhatsApp bot onto a business number, Meta needs to confirm
+    the business. Please fill in the fields below <strong>exactly as they appear on your
+    <span class="heb">עוסק מורשה</span></strong> certificate, attach a clear photo of it, and send
+    it all back. Same spelling and address as the certificate — that's what matters most.
+  </div>
+
+  <h2><span class="n">1</span>Business details (copy from the <span class="heb">עוסק מורשה</span>)</h2>
+
+  <div class="field">
+    <div class="label">Legal business name</div>
+    <div class="hint">Exactly as printed — usually the owner's full name (not the brand "Silky Touch").</div>
+    <div class="blank"></div>
+  </div>
+  <div class="field">
+    <div class="label"><span class="heb">עוסק</span> / business tax number</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">Registered address — street &amp; number</div>
+    <div class="blank"></div>
+  </div>
+  <div class="field">
+    <div class="label">City &amp; postal code</div>
+    <div class="blank short"></div>
+  </div>
+
+  <h2><span class="n">2</span>Contact (Meta sends a confirmation code here)</h2>
+  <div class="field">
+    <div class="label">Business phone number</div>
+    <div class="hint">Can be your normal phone — Meta sends a code by SMS or call. Does NOT have to be the bot's number.</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">Business email</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">How should Meta send the code?</div>
+    <div class="pick">
+      <span class="opt"><span class="sq"></span>SMS</span>
+      <span class="opt"><span class="sq"></span>Phone call</span>
+      <span class="opt"><span class="sq"></span>Email</span>
+    </div>
+  </div>
+
+  <h2><span class="n">3</span>Document to attach</h2>
+  <div class="checkrow"><span class="box"></span>
+    Clear photo / scan / PDF of the <span class="heb">תעודת עוסק מורשה</span>
+    <div class="hint">Lay it flat, all four corners visible, no glare.</div>
+  </div>
+  <div class="checkrow"><span class="box"></span>
+    (Only if asked later) a utility bill or bank statement showing the same name &amp; address.
+  </div>
+
+  <h2><span class="n">4</span>How clients will see you (optional — we have defaults)</h2>
+  <div class="field">
+    <div class="label">Display name &nbsp; <span class="prefilled">Silky Touch</span></div>
+    <div class="hint">This is the name clients see. Leave as is, or write a change here:</div>
+    <div class="blank short"></div>
+  </div>
+  <div class="field">
+    <div class="label">One-line description of the clinic</div>
+    <div class="hint">e.g. "Laser &amp; aesthetic treatments in [city]". Optional.</div>
+    <div class="blank"></div>
+  </div>
+  <div class="field">
+    <div class="label">Website or Instagram / Facebook page (optional)</div>
+    <div class="blank short"></div>
+  </div>
+
+  <div class="note">
+    <strong>That's everything.</strong> Once you send this back with the certificate photo, we
+    submit it to Meta and the WhatsApp bot goes live on the clinic's number — nothing else needed
+    from you.
+  </div>
+</body>
+</html>
